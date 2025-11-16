@@ -1,0 +1,50 @@
+package com.yhd.order_taking_system.controller.admin;
+
+import com.yhd.order_taking_system.common.PageResult;
+import com.yhd.order_taking_system.common.Result;
+import com.yhd.order_taking_system.pojo.entity.Orders;
+import com.yhd.order_taking_system.pojo.vo.OrderInfoVo;
+import com.yhd.order_taking_system.pojo.vo.PageOrderVo;
+import com.yhd.order_taking_system.service.OrderService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/order")
+@Tag(name = "订单管理", description = "订单相关操作")
+public class OrderController {
+    @Autowired
+    OrderService orderService;
+    //分页查询所有订单
+    @GetMapping("/list")
+    @Operation(summary = "分页查询所有订单", description = "分页查询所有订单")
+    public PageResult<PageOrderVo> pageOrderInfo(
+            @RequestParam(defaultValue = "5") Integer PageSize,
+            @RequestParam(defaultValue = "1") Integer PageNum,
+            @RequestParam(required = false) String OrderNo,
+            @RequestParam(required = false) String PackageTitle,
+            @RequestParam(required = false) Integer Status
+    ){
+
+
+        return orderService.getPageList(PageNum,PageSize,OrderNo,PackageTitle,Status);
+    }
+    @GetMapping("/{id}")
+    @Operation(summary = "查询订单详情", description = "查询订单详情")
+    public Result<OrderInfoVo> getOrderById(@PathVariable Long id){
+        return orderService.getOrderById(id);
+    }
+
+//订单状态：0=待支付，1=已支付，2=服务中，3=已完成，4=已取消，5=退款中，6=已退款
+// 推荐修改为以下形式
+    @PutMapping("/{id}/status/{status}")
+    @Operation(summary = "修改订单状态", description = "修改订单状态")
+    public Result updateOrderStatus(@PathVariable Long id, @PathVariable Integer status){
+    return orderService.updateOrder(id,status);
+}
+
+
+}

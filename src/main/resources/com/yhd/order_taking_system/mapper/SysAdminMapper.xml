@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.SysAdminMapper">
+
+    <select id="getAdminList" resultType="com.yhd.order_taking_system.pojo.vo.SysAdminVO">
+        SELECT
+            id, username, nickname, role_type, phone, last_login_time, last_login_ip,
+            password_update_time, is_enabled, create_time, create_by
+        FROM sys_admin
+        <where>
+            <if test="username != null and username != ''">
+                AND username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="roleType != null">
+                AND role_type = #{roleType}
+            </if>
+            <if test="isEnabled != null">
+                AND is_enabled = #{isEnabled}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="getAdminInfoById" resultType="com.yhd.order_taking_system.pojo.vo.SysAdminVO">
+        SELECT
+            id, username, nickname, role_type, phone, last_login_time, last_login_ip,
+            password_update_time, is_enabled, create_time, create_by
+        FROM sys_admin
+        WHERE id = #{id}
+    </select>
+</mapper>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.PackageMapper">
+
+
+    <insert id="insert" keyProperty="id" useGeneratedKeys="true">
+
+    insert into packages (photographer_id, title, description, price,
+                          original_price, status, sort_order, valid_days, min_people,
+                          max_people, tags, create_time, update_time, online_time, offline_time)
+        VALUE (#{photographerId}, #{title}, #{description}, #{price},#{originalPrice}
+        ,#{status},#{sortOrder},#{validDays},#{minPeople},#{maxPeople},#{tags},now()
+        ,now(),#{onlineTime},#{offlineTime})
+    </insert>
+<update id="updatePackage">
+    UPDATE packages
+    <set>
+        <if test="title != null and title != ''">
+            title = #{title},
+        </if>
+        <if test="description != null">
+            description = #{description},
+        </if>
+        <if test="price != null">
+            price = #{price},
+        </if>
+        <if test="originalPrice != null">
+            original_price = #{originalPrice},
+        </if>
+        <if test="status != null">
+            status = #{status},
+        </if>
+        <if test="sortOrder != null">
+            sort_order = #{sortOrder},
+        </if>
+        <if test="validDays != null">
+            valid_days = #{validDays},
+        </if>
+        <if test="minPeople != null">
+            min_people = #{minPeople},
+        </if>
+        <if test="maxPeople != null">
+            max_people = #{maxPeople},
+        </if>
+        <if test="tags != null and tags != ''">
+            tags = #{tags},
+        </if>
+        <if test="onlineTime != null">
+            online_time = #{onlineTime},
+        </if>
+        <if test="offlineTime != null">
+            offline_time = #{offlineTime},
+        </if>
+        update_time = NOW()
+    </set>
+    WHERE id = #{id}
+</update>
+    <select id="getPackagesByPhotographerId" resultType="com.yhd.order_taking_system.pojo.vo.PackageVo">
+        SELECT id, photographer_id, title, description, price, original_price, status,
+               sort_order, valid_days, min_people, max_people, tags, create_time, update_time,
+               online_time, offline_time
+        FROM packages
+        WHERE photographer_id = #{photographerId}
+        ORDER BY create_time DESC
+    </select>
+
+</mapper>
