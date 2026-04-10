@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.ImageLibraryMapper">
+
+
+    <update id="setStatus">
+    update image_library
+    set status = #{status}
+    where id in
+    <foreach collection="imageIdList" item="id" open="(" separator="," close=")">
+        #{id}
+    </foreach>
+    </update>
+
+    <update id="updateCoverImage">
+    update image_library set
+                             user_id = #{userId},
+                             original_filename = #{originalFilename},
+                             storage_path = #{storagePath},
+                             file_size = #{fileSize},
+                             width = #{width},
+                             height = #{height},
+                             format = #{format},
+                             hash = #{hash},
+                             order_num = #{orderNum},
+                             status = #{status},
+                             upload_time = #{uploadTime}
+    where storage_path = #{oldStoragePath}
+    </update>
+    <update id="updatePackageImages">
+        update image_library set                               user_id = #{userId},
+                                                               original_filename = #{originalFilename},
+                                                               storage_path = #{storagePath},
+                                                               file_size = #{fileSize},
+                                                               width = #{width},
+                                                               height = #{height},
+                                                               format = #{format},
+                                                               hash = #{hash},
+                                                               status = #{status},
+                                                               upload_time = #{uploadTime}
+    where related_style = #{relatedStyle} and related_id = #{relatedId} and order_num = #{orderNum}
+
+
+    </update>
+<update id="updatePackageImagesByNewImageList">
+    <foreach collection="newImageList" item="image" separator=";">
+        UPDATE image_library
+        SET user_id = #{image.userId},
+            original_filename = #{image.originalFilename},
+            storage_path = #{image.storagePath},
+            file_size = #{image.fileSize},
+            width = #{image.width},
+            height = #{image.height},
+            format = #{image.format},
+            hash = #{image.hash},
+            status = #{image.status},
+            upload_time = #{image.uploadTime}
+        WHERE related_style = #{relatedStylePackage}
+          AND related_id = #{id}
+          AND order_num = #{image.orderNum}
+    </foreach>
+</update>
+<select id="QueryUrlAndOrderNumByOrderNumAndIdAndStyle" resultType="com.yhd.order_taking_system.pojo.vo.PackageVo$ImageInfo">
+    SELECT
+        storage_path AS url,
+        order_num AS orderNum
+    FROM image_library
+    WHERE related_style = #{relatedStylePackage}
+      AND related_id = #{id}
+      AND order_num IN
+      <foreach collection="orderNumList" item="orderNum" open="(" separator="," close=")">
+          #{orderNum}
+      </foreach>
+</select>
+
+
+    <select id="QueryListUrlByIdAndStyleAndOrderNumList" resultType="java.lang.String">
+    SELECT storage_path
+    FROM image_library
+    WHERE related_style = #{relatedStylePackage}
+      AND related_id = #{id}
+      <if test="orderNumList != null and !orderNumList.isEmpty()">
+      AND order_num IN
+      <foreach collection="orderNumList" item="orderNum" open="(" separator="," close=")">
+          #{orderNum}
+      </foreach>
+      </if>
+</select>
+
+
+
+</mapper>

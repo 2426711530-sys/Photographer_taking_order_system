@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.UserMapper">
+
+    <!-- 更新分类 -->
+
+    <select id="getList" resultType="com.yhd.order_taking_system.pojo.vo.UserVo">
+        select u.*, GROUP_CONCAT(r.role_name SEPARATOR ', ') AS role_names
+        from user u
+        left join user_role ur on u.id = ur.user_id left join role_definition r on ur.role_id = r.id
+        <where>
+          <if test='phone != null and phone != ""'>
+                and u.phone like concat('%', #{phone}, '%')
+             </if>
+         <if test='status != null'>
+            and u.status = #{status}
+             </if>
+        </where>
+        group by u.id
+    </select>
+</mapper>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.OrderMapper">
+
+
+    <select id="getPageList" resultType="com.yhd.order_taking_system.pojo.vo.PageOrderVo">
+
+        select id,order_no,package_title,price,status,contact_name,contact_phone,create_time from orders
+        <where>
+        <if test='OrderNo != null and OrderNo != ""'>
+            and order_no like concat('%', #{OrderNo}, '%')
+        </if>
+        <if test='PackageTitle != null and PackageTitle != ""'>
+            and package_title like concat('%', #{PackageTitle}, '%')
+        </if>
+        <if test='Status != null'>
+            and status = #{Status}
+        </if>
+        </where>
+    </select>
+    <select id="getListByCustomerIdAndStatus" resultType="com.yhd.order_taking_system.pojo.vo.PageOrderVo">
+            SELECT id, order_no AS orderNo, package_title AS packageTitle, price, status,
+            contact_name AS contactName, contact_phone AS contactPhone, create_time AS createTime
+            FROM orders
+            WHERE customer_id = #{customerId}
+            <if test='status != null'>
+                AND status = #{status}
+            </if>
+            ORDER BY create_time DESC
+    </select>
+    <select id="getListByPhotographerId" resultType="com.yhd.order_taking_system.pojo.vo.PageOrderVo">
+        SELECT o.id, o.order_no AS orderNo,pc.start_time as bookingTime, o.package_title AS packageTitle, o.price, o.status,
+              o.contact_name AS contactName,o. contact_phone AS contactPhone, o.create_time AS createTime
+              FROM orders o
+            LEFT JOIN photographer_schedule pc ON o.order_no = pc.order_no AND o.photographer_id = pc.photographer_id
+              WHERE o.photographer_id = #{photographerId}
+              <if test="orderStatus!=null">and o.status = #{orderStatus}</if>
+              ORDER BY o.create_time DESC
+    </select>
+
+
+</mapper>

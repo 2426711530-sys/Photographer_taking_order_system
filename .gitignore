@@ -1,0 +1,73 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE #
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# OS #
+.DS_Store
+Thumbs.db
+
+# Custom #
+.env
+application-local.yaml
+
+###STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Other files and folders ###
+[Oo]bj/
+[Bb]in/
+
+# Executables
+*.swf
+*.air
+*.ipa
+*.apk
+
+#Project files
+.actionScriptProperties
+.flexProperties
+
+# 忽略本地敏感配置
+src/main/resources/application.yaml
+src/main/resources/application-dev.yaml
+
+# Node.js
+node_modules/
+dist/
+package-lock.json
+
+# unpackage
+unpackage/
+.sourcemap/

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.PostsMapper">
+    <insert id="insertPost" parameterType="com.yhd.order_taking_system.pojo.entity.Post" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO posts
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            user_id,
+            title,
+            description,
+            tags,
+            location,
+            <if test="packageId != null">
+                package_id,
+            </if>
+            status,
+            view_count,
+            like_count,
+            comment_count,
+            share_count,
+            create_time,
+            update_time
+        </trim>
+        <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+            #{userId},
+            #{title},
+            #{description},
+            #{tags},
+            #{location},
+            <if test="packageId != null">
+                #{packageId},
+            </if>
+            #{status},
+            #{viewCount},
+            #{likeCount},
+            #{commentCount},
+            #{shareCount},
+            #{createTime},
+            #{updateTime}
+        </trim>
+    </insert>
+
+
+    <select id="countByUserIds" resultType="java.lang.Long">
+        select count(id) from posts
+        where
+        user_id in
+            <foreach collection="nearbyUserIds" item="id" open="(" close=")" separator=",">
+                 #{id}
+            </foreach>
+        and status = 2
+    </select>
+
+    <select id="selectByUserIds" resultType="com.yhd.order_taking_system.pojo.vo.PostItemVo">
+        select p.title, p.id, p.user_id, u.wx_nickname AS wxNickName, u.wx_avatar AS userAvatar,
+               i.storage_path AS coverImage, p.like_count AS likeCount, p.comment_count AS commentCount
+        from posts p
+        LEFT JOIN user u ON p.user_id = u.id
+        LEFT JOIN image_library i ON p.id = i.related_id AND i.related_style = 6
+        where
+        p.user_id in
+            <foreach collection="nearbyUserIds" item="id" open="(" close=")" separator=",">
+                 #{id}
+            </foreach>
+        and p.status = 2
+        order by p.create_time DESC
+    </select>
+</mapper>

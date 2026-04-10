@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.ContentAuditMapper">
+
+    <select id="queryContentAuditList" resultType="com.yhd.order_taking_system.pojo.vo.PostAuditVo">
+        SELECT 
+            ca.id AS auditId,
+            p.id,
+            p.user_id AS userId,
+            p.title,
+            p.view_count AS viewCount,
+            p.like_count AS likeCount,
+            p.share_count AS shareCount,
+            p.comment_count AS commentCount,
+            ca.audit_status AS status,
+            p.create_time AS createTime
+        FROM content_audit ca
+        INNER JOIN posts p ON ca.post_id = p.id
+        <where>
+            <if test="statusCode != null">
+                AND ca.audit_status = #{statusCode}
+            </if>
+            AND p.status != 0
+        </where>
+        ORDER BY ca.create_time DESC
+    </select>
+</mapper>
