@@ -74,9 +74,14 @@ public class OrderInfoVo {
     private String serviceLocation;
 
     /**
-     * 订单状态：0=待支付，1=已支付，2=服务中，3=已完成，4=已取消，5=退款中，6=已退款,7预约
+     * 订单状态：0=待支付，1=待接单，2=待拍摄，3=拍摄中，4=待交付，5=已完成，6=已取消，7=已关闭
      */
     private Integer status = 0;
+
+    /**
+     * 退款状态：0=无退款，1=退款申请中，2=退款审核通过(退款中)，3=已退款，4=退款拒绝
+     */
+    private Integer refundStatus = 0;
 
     /**
      * 支付方式：1=微信，2=支付宝

@@ -45,4 +45,16 @@ public class OrderController {
     public Result updateOrderStatus(@PathVariable Long id, @PathVariable Integer status){
         return orderService.updateOrder(id, status);
     }
+
+    @PostMapping("/{id}/refund/approve")
+    @Operation(summary = "审批退款(同意)", description = "管理端同意退款申请")
+    public Result approveRefund(@PathVariable Long id, @RequestParam java.math.BigDecimal amount, @RequestParam String refundNo){
+        return orderService.approveRefund(id, amount, refundNo);
+    }
+
+    @PostMapping("/{id}/refund/reject")
+    @Operation(summary = "审批退款(拒绝)", description = "管理端拒绝退款申请")
+    public Result rejectRefund(@PathVariable Long id, @RequestParam String note){
+        return orderService.rejectRefund(id, note);
+    }
 }

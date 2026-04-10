@@ -7,7 +7,7 @@
 
     <select id="getPageList" resultType="com.yhd.order_taking_system.pojo.vo.PageOrderVo">
 
-        select id,order_no,package_title,price,status,contact_name,contact_phone,create_time from orders
+        select id,order_no as orderNo,package_title as packageTitle,price,status,refund_status as refundStatus,contact_name as contactName,contact_phone as contactPhone,create_time as createTime from orders
         <where>
         <if test='OrderNo != null and OrderNo != ""'>
             and order_no like concat('%', #{OrderNo}, '%')
@@ -21,7 +21,7 @@
         </where>
     </select>
     <select id="getListByCustomerIdAndStatus" resultType="com.yhd.order_taking_system.pojo.vo.PageOrderVo">
-            SELECT id, order_no AS orderNo, package_title AS packageTitle, price, status,
+            SELECT id, order_no AS orderNo, package_title AS packageTitle, price, status, refund_status AS refundStatus,
             contact_name AS contactName, contact_phone AS contactPhone, create_time AS createTime
             FROM orders
             WHERE customer_id = #{customerId}
@@ -31,7 +31,7 @@
             ORDER BY create_time DESC
     </select>
     <select id="getListByPhotographerId" resultType="com.yhd.order_taking_system.pojo.vo.PageOrderVo">
-        SELECT o.id, o.order_no AS orderNo,pc.start_time as bookingTime, o.package_title AS packageTitle, o.price, o.status,
+        SELECT o.id, o.order_no AS orderNo,pc.start_time as bookingTime, o.package_title AS packageTitle, o.price, o.status, o.refund_status AS refundStatus,
               o.contact_name AS contactName,o. contact_phone AS contactPhone, o.create_time AS createTime
               FROM orders o
             LEFT JOIN photographer_schedule pc ON o.order_no = pc.order_no AND o.photographer_id = pc.photographer_id

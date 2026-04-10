@@ -36,5 +36,12 @@ public class Result<T> {
     public static <T> Result<T> error(int code, String message) {
         return new Result<>(code, message, null);
     }
+
+    /**
+     * 失败时返回错误信息 (默认 500)
+     */
+    public static <T> Result<T> error(String message) {
+        return new Result<>(500, message, null);
+    }
 }
 

@@ -13,6 +13,14 @@ public interface OrderService {
 
     Result updateOrder(Long id, Integer status);
 
+    Result updateOrderPaySuccess(Long id, String paymentNo);
+
+    Result applyRefund(Long id, String refundReason);
+
+    Result approveRefund(Long id, java.math.BigDecimal refundAmount, String refundNo);
+
+    Result rejectRefund(Long id, String adminNote);
+
     void save(Orders order);
 
     PageResult<PageOrderVo> getMyOrders(Integer pageNum, Integer pageSize, Long customerId);

@@ -50,7 +50,7 @@ public class OrderServiceImpl implements OrderService {
    @Override
    public Result updateOrder(Long id, Integer status) {
        // 验证状态值是否有效
-       if (status < 0 || status > 6) {
+       if (status < 0 || status > 7) {
            return Result.error(400, "无效的订单状态");
        }
 
@@ -64,6 +64,38 @@ public class OrderServiceImpl implements OrderService {
            return Result.error(401,"请更新订单状态");
        }
    }
+
+    @Override
+    public Result updateOrderPaySuccess(Long id, String paymentNo) {
+        if(orderMapper.updateOrderPaySuccess(id, paymentNo) > 0){
+            return Result.success("支付状态更新成功");
+        }
+        return Result.error("更新支付状态失败或订单状态已改变");
+    }
+
+    @Override
+    public Result applyRefund(Long id, String refundReason) {
+        if(orderMapper.applyRefund(id, refundReason) > 0){
+            return Result.success("申请退款成功");
+        }
+        return Result.error("申请退款失败，可能已在退款流程中或状态不符");
+    }
+
+    @Override
+    public Result approveRefund(Long id, java.math.BigDecimal refundAmount, String refundNo) {
+        if(orderMapper.approveRefund(id, refundAmount, refundNo) > 0){
+            return Result.success("退款审批通过");
+        }
+        return Result.error("退款审批失败");
+    }
+
+    @Override
+    public Result rejectRefund(Long id, String adminNote) {
+        if(orderMapper.rejectRefund(id, adminNote) > 0){
+            return Result.success("已拒绝退款");
+        }
+        return Result.error("拒绝退款操作失败");
+    }
 
     @Override
     public void save(Orders order) {
