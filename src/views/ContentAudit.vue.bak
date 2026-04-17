@@ -1,0 +1,54 @@
+<template>
+  <div class="content-audit-container">
+    <div class="content-audit-header">
+      <h2>内容审核管理</h2>
+    </div>
+
+    <!-- 搜索区域 -->
+    <el-card class="search-card">
+      <el-form :inline="true" :model="searchForm" class="search-form">
+        <el-form-item label="帖子状态" style="width: 200px;">
+          <el-select v-model="searchForm.statusCode" placeholder="请选择状态" clearable>
+            <el-option label="待审核" :value="1" />
+            <el-option label="已发布" :value="2" />
+            <el-option label="已下架" :value="3" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="handleSearch" style="margin-right: 10px;">搜索</el-button>
+          <el-button @click="resetSearch">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <!-- 表格区域 -->
+    <el-card>
+      <el-table v-loading="loading" :data="postList" border style="width: 100%">
+        <el-table-column prop="id" label="帖子ID" width="80"></el-table-column>
+        <el-table-column prop="title" label="帖子标题" min-width="200" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="userId" label="用户ID" width="100"></el-table-column>
+        <el-table-column label="帖子状态" width="100">
+          <template #default="scope">
+            <el-tag :type="getStatusTagType(scope.row.status)">
+              {{ formatStatus(scope.row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="viewCount" label="浏览量" width="80"></el-table-column>
+        <el-table-column prop="likeCount" label="点赞数" width="80"></el-table-column>
+        <el-table-column prop="commentCount" label="评论数" width="80"></el-table-column>
+        <el-table-column prop="shareCount" label="分享数" width="80"></el-table-column>
+        <el-table-column label="创建时间" width="180">
+          <template #default="scope">
+            {{ formatDate(scope.row.createTime) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200">
+          <template #default="scope">
+            <el-button size="small" @click="handleView(scope.row)">查看详情</el-button>
+            <el-button 
+              size="small" 
+              type="primary" 
+              @click="handleAudit(scope.row)">审核</el-button>
+          </template>
+        </el-table-column>
