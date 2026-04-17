@@ -1,3 +1,6 @@
+---
+alwaysApply: false
+---
 # UI/UX 审美进化规则 (Design Intelligence)
 
 ## 1. 核心视觉准则 (Avoid AI Slop)

@@ -3,6 +3,7 @@ package com.yhd.order_taking_system.controller.client;
 import com.yhd.order_taking_system.common.PageResult;
 import com.yhd.order_taking_system.common.Result;
 import com.yhd.order_taking_system.mapper.PhotographerMapper;
+import com.yhd.order_taking_system.pojo.dto.ClientUserProfileUpdateDto;
 import com.yhd.order_taking_system.pojo.vo.PageOrderVo;
 import com.yhd.order_taking_system.pojo.vo.PostItemVo;
 import com.yhd.order_taking_system.pojo.vo.UserProfileVo;
@@ -37,6 +38,12 @@ public class ClientUserController {
     @Operation(summary = "查询当前用户头像和昵称", description = "查询当前登录用户的微信头像和昵称")
     public Result<UserProfileVo> getCurrentUserInfo() {
         return userService.getCurrentUserInfo();
+    }
+
+    @PostMapping("/profile")
+    @Operation(summary = "鏇存柊褰撳墠鐢ㄦ埛璧勬枡", description = "鏇存柊褰撳墠鐧诲綍鐢ㄦ埛鐨勬樀绉板拰澶村儚")
+    public Result<UserProfileVo> updateCurrentUserInfo(@RequestBody ClientUserProfileUpdateDto updateDto) {
+        return userService.updateCurrentUserInfo(updateDto);
     }
 
     @GetMapping("/my-posts")

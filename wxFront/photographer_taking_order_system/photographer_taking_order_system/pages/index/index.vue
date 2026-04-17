@@ -179,17 +179,11 @@
                                 } catch(e) {}
                             }
 
-                            // 保存用户信息（昵称、头像）到本地存储
-                            if (wxAvatar || wxNickname) {
-                                const userInfo = uni.getStorageSync('userInfo') ? JSON.parse(uni.getStorageSync('userInfo')) : {};
-                                if (wxAvatar) userInfo.avatarUrl = wxAvatar;
-                                if (wxNickname) userInfo.nickName = wxNickname;
-                                // 同时也保存 id 和 userId 到 userInfo 对象中
-                                if (uid) userInfo.id = uid;
-                                
-                                uni.setStorageSync('userInfo', JSON.stringify(userInfo));
-                                console.log('用户信息(头像/昵称)已更新并保存');
-                            }
+                            // 先保存用户ID，昵称头像后续以后端资料为准
+                            const cachedUserInfo = uni.getStorageSync('userInfo') ? JSON.parse(uni.getStorageSync('userInfo')) : {};
+                            if (uid) cachedUserInfo.id = uid;
+                            uni.setStorageSync('userInfo', JSON.stringify(cachedUserInfo));
+                            console.log('用户基础信息已更新并保存');
 
 							console.log('Token已保存');
                             // 登录成功后，立即建立 WebSocket 长连接
@@ -200,30 +194,47 @@
                                 console.warn('WebSocket 连接初始化失败（忽略，不影响登录流程）:', e);
                             }
 
-                            // 9. 调用后端接口保存/更新用户信息
+                            // 9. 登录后以后端资料为准，只在后端资料缺失时回填微信资料，避免覆盖手动编辑内容
                             if (infoRes.userInfo) {
                                 try {
-                                    // 检查是否应该更新
-                                    // 如果后端已有非默认昵称，且当前获取的是默认昵称("微信用户")，则不更新，防止覆盖
-                                    let shouldUpdate = true;
-                                    if (wxNickname && wxNickname !== '微信用户' && infoRes.userInfo.nickName === '微信用户') {
-                                        shouldUpdate = false;
-                                        console.log('检测到数据库已有自定义昵称，且当前获取为默认昵称，跳过覆盖更新');
-                                    }
+                                    const profileRes = await request({
+                                        url: '/client/user/profile',
+                                        method: 'GET'
+                                    });
+                                    const profile = profileRes?.data?.data || {};
+                                    const backendNickName = profile.wxNickName || '';
+                                    const backendAvatar = profile.wxAvatar || '';
+                                    const wechatNickName = infoRes.userInfo.nickName || '';
+                                    const wechatAvatar = infoRes.userInfo.avatarUrl || '';
 
-                                    if (shouldUpdate) {
-                                        console.log('正在同步用户信息到后端...');
+                                    const finalNickName = backendNickName || wechatNickName || wxNickname || '';
+                                    const finalAvatar = backendAvatar || wechatAvatar || wxAvatar || '';
+
+                                    if ((!backendNickName || !backendAvatar) && finalNickName) {
+                                        console.log('检测到后端资料缺失，正在回填空字段...');
                                         await request({
                                             url: '/client/user/profile',
                                             method: 'POST',
                                             data: {
-                                                wxNickname: infoRes.userInfo.nickName,
-                                                wxAvatar: infoRes.userInfo.avatarUrl,
-                                                phone: null // 暂时无法获取手机号，需专门的按钮
+                                                wxNickName: finalNickName,
+                                                wxAvatar: finalAvatar
                                             }
                                         });
-                                        console.log('用户信息同步成功');
                                     }
+
+                                    const mergedUserInfo = uni.getStorageSync('userInfo') ? JSON.parse(uni.getStorageSync('userInfo')) : {};
+                                    if (uid) mergedUserInfo.id = uid;
+                                    if (finalNickName) {
+                                        mergedUserInfo.nickName = finalNickName;
+                                        mergedUserInfo.wxNickName = finalNickName;
+                                        mergedUserInfo.wxNickname = finalNickName;
+                                    }
+                                    if (finalAvatar) {
+                                        mergedUserInfo.avatarUrl = finalAvatar;
+                                        mergedUserInfo.wxAvatar = finalAvatar;
+                                    }
+                                    uni.setStorageSync('userInfo', JSON.stringify(mergedUserInfo));
+                                    console.log('登录后资料已按后端优先策略同步完成');
                                 } catch (e) {
                                     console.warn('用户信息同步失败(非阻断性):', e);
                                 }

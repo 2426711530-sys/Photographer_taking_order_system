@@ -26,6 +26,11 @@
 			"navigationBarTitleText": "我的"
 		}
 	}, {
+		"path": "pages/profile/edit",
+		"style": {
+			"navigationBarTitleText": "设置资料"
+		}
+	}, {
 		"path": "pages/post/create",
 		"style": {
 			"navigationBarTitleText": "发布帖子"
@@ -40,76 +45,82 @@
 		"style": {
 			"navigationBarTitleText": "套餐详情"
 		}
-  }, {
-      "path": "pages/package/create/create",
-      "style": {
-          "navigationBarTitleText": "添加套餐"
-      }
-  }, {
-      "path": "pages/package/list",
-      "style": {
-          "navigationBarTitleText": "套餐管理",
-          "enablePullDownRefresh": true
-      }
-  }, {
-      "path": "pages/booked/appointment",
-      "style": {
-          "navigationBarTitleText": "预约",
-          "enablePullDownRefresh": false
-      }
-  }, {
-      "path": "pages/booked/success",
-      "style": {
-          "navigationBarTitleText": "预约完成",
-          "enablePullDownRefresh": false
-      }
-  }, {
-      "path": "pages/order/list",
-      "style": {
-          "navigationBarTitleText": "我的订单",
-          "enablePullDownRefresh": false
-      }
-  }, {
-      "path": "pages/order/detail/detail",
-      "style": {
-          "navigationBarTitleText": "订单详情",
-          "enablePullDownRefresh": false
-      }
-  }, {
-      "path": "pages/post/publisher/list",
-      "style": {
-          "navigationBarTitleText": "发布者历史帖子",
-          "enablePullDownRefresh": true
-      }
-  }, {
-      "path": "pages/conversation/chat",
-      "style": {
-          "navigationBarTitleText": "聊天",
-          "enablePullDownRefresh": false
-      }
-  }, {
-      "path": "pages/post/my_posts",
-      "style": {
-          "navigationBarTitleText": "我的帖子",
-          "enablePullDownRefresh": true
-      }
-  }, {
-      "path": "pages/order/photographer_orders",
-      "style": {
-          "navigationBarTitleText": "我的接单",
-          "enablePullDownRefresh": false
-      }
-  }],
+	}, {
+		"path": "pages/package/create/create",
+		"style": {
+			"navigationBarTitleText": "添加套餐"
+		}
+	}, {
+		"path": "pages/package/list",
+		"style": {
+			"navigationBarTitleText": "套餐管理",
+			"enablePullDownRefresh": true
+		}
+	}, {
+		"path": "pages/booked/appointment",
+		"style": {
+			"navigationBarTitleText": "预约",
+			"enablePullDownRefresh": false
+		}
+	}, {
+		"path": "pages/booked/success",
+		"style": {
+			"navigationBarTitleText": "预约完成",
+			"enablePullDownRefresh": false
+		}
+	}, {
+		"path": "pages/order/list",
+		"style": {
+			"navigationBarTitleText": "我的订单",
+			"enablePullDownRefresh": false
+		}
+	}, {
+		"path": "pages/order/detail/detail",
+		"style": {
+			"navigationBarTitleText": "订单详情",
+			"enablePullDownRefresh": false
+		}
+	}, {
+		"path": "pages/post/publisher/list",
+		"style": {
+			"navigationBarTitleText": "发布者历史帖子",
+			"enablePullDownRefresh": true
+		}
+	}, {
+		"path": "pages/conversation/chat",
+		"style": {
+			"navigationStyle": "custom",
+			"enablePullDownRefresh": false
+		}
+	}, {
+		"path": "pages/post/my_posts",
+		"style": {
+			"navigationBarTitleText": "我的帖子",
+			"enablePullDownRefresh": true
+		}
+	}, {
+		"path": "pages/order/photographer_orders",
+		"style": {
+			"navigationBarTitleText": "我的接单",
+			"enablePullDownRefresh": false
+		}
+	}, {
+		"path": "pages/wallet/index",
+		"style": {
+			"navigationBarTitleText": "钱包",
+			"enablePullDownRefresh": false
+		}
+	}],
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "摄影师接单系统",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
+		"navigationBarBackgroundColor": "#FFFFFF",
+		"backgroundColor": "#F7F7F7"
 	},
 	"tabBar": {
-		"color": "#7A7E83",
-		"selectedColor": "#007AFF",
-		"borderStyle": "black",
+		"color": "#9CA3AF",
+		"selectedColor": "#111827",
+		"borderStyle": "white",
 		"backgroundColor": "#ffffff",
 		"list": [{
 				"pagePath": "pages/home/home",

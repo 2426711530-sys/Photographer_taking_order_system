@@ -2,11 +2,15 @@ package com.yhd.order_taking_system.service;
 
 import com.yhd.order_taking_system.common.PageResult;
 import com.yhd.order_taking_system.common.Result;
+import com.yhd.order_taking_system.pojo.dto.PostCommentCreateDto;
 import com.yhd.order_taking_system.pojo.dto.UpLoadPostDto;
 import com.yhd.order_taking_system.pojo.entity.ImageLibrary;
 import com.yhd.order_taking_system.pojo.entity.Post;
+import com.yhd.order_taking_system.pojo.vo.PostCommentVo;
 import com.yhd.order_taking_system.pojo.vo.PostDetailVo;
 import com.yhd.order_taking_system.pojo.vo.PostItemVo;
+
+import java.util.List;
 
 public interface PostService {
     /**
@@ -15,7 +19,7 @@ public interface PostService {
      * @param pageSize 每页大小
      * @return 帖子列表分页结果
      */
-    Result<PageResult<PostItemVo>> getPostList(Integer pageNum, Integer pageSize);
+    Result<PageResult<PostItemVo>> getPostList(Integer pageNum, Integer pageSize, Long operationLocationId);
     
     /**
      * 获取帖子详情
@@ -48,4 +52,12 @@ public interface PostService {
     Result<PageResult<PostItemVo>> getPublisherPosts(Long userId, Integer pageNum, Integer pageSize);
 
     Result<PageResult<PostItemVo>> getMyPosts(Integer pageNum, Integer pageSize);
+
+    Result<String> likePost(Long postId);
+
+    Result<String> unlikePost(Long postId);
+
+    Result<List<PostCommentVo>> getPostComments(Long postId);
+
+    Result<PostCommentVo> createPostComment(Long postId, PostCommentCreateDto dto);
 }

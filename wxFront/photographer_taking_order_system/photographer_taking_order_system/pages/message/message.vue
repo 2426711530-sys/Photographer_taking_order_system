@@ -1,240 +1,326 @@
 <template>
-    <view class="container">
-        <view class="content">
-            <view class="message-list">
-                <view class="message-item" v-for="(item, index) in messages" :key="index" @click="openChat(item)">
-                    <view class="message-avatar">
-                        <image :src="item.avatar" mode="aspectFill"></image>
-                    </view>
-                    <view class="message-content">
-                        <view class="message-header">
-                            <text class="message-user">{{ item.user }}</text>
-                            <text class="message-time">{{ item.time }}</text>
-                        </view>
-                        <text class="message-text">{{ item.content }}</text>
-                    </view>
-                </view>
-                <view v-if="messages.length === 0 && !loading" class="empty">
-                    <text>暂无会话</text>
-                </view>
-                <view v-if="loading" class="loading">加载中...</view>
-            </view>
-        </view>
+  <view class="page">
+    <view class="hero">
+      <text class="hero-title">消息中心</text>
+      <text class="hero-sub">预约单和聊天消息会在这里同步更新</text>
     </view>
+
+    <view v-if="loading" class="state-card">正在加载会话...</view>
+    <view v-else-if="conversations.length === 0" class="state-card">还没有会话，预约成功后就可以直接联系摄影师</view>
+
+    <view v-else class="list">
+      <view
+        v-for="item in conversations"
+        :key="item.conversationId"
+        class="conversation-card"
+        @click="openChat(item)"
+      >
+        <view class="avatar-wrap">
+          <image
+            v-if="item.avatar && !item.avatarLoadFailed"
+            class="avatar"
+            :src="item.avatar"
+            mode="aspectFill"
+            @error="markAvatarFailed(item.conversationId)"
+          />
+          <view v-else class="avatar avatar--fallback">
+            <text class="avatar__text">{{ getInitial(item.user) }}</text>
+          </view>
+          <view v-if="item.unreadCount" class="badge">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
+        </view>
+
+        <view class="content">
+          <view class="row top">
+            <text class="name">{{ item.user || '会话' }}</text>
+            <text class="time">{{ item.time }}</text>
+          </view>
+
+          <view class="order-chip" v-if="item.orderTitle || item.bookingTime">
+            <text class="order-chip__title">{{ item.orderTitle || '预约单' }}</text>
+            <text class="order-chip__meta">{{ item.bookingTime || statusText(item.orderStatus) }}</text>
+          </view>
+
+          <view class="row bottom">
+            <text class="preview">{{ item.content || '暂无消息' }}</text>
+            <text v-if="item.orderStatus !== null && item.orderStatus !== undefined" class="status">
+              {{ statusText(item.orderStatus) }}
+            </text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <RedTabBar current="message" />
+  </view>
 </template>
 
 <script>
-    import wsManager from '../../utils/ws.js';
-    import { request } from '@/utils/request.js';
-    export default {
-        data() {
-            return {
-                messages: [],
-                loading: false
-            }
-        },
-        onShow() {
-            // 每次进入消息页都从后端拉取会话列表
-            this.loadConversations();
-            // 订阅用户私有消息 /user/topic/messages
-            wsManager.subscribeUserMessages((msg, frame) => {
-                // 调试日志：确认回调触发
-                try { console.log('[WS MESSAGE IN]', msg, frame?.headers?.destination); } catch (_) {}
+import wsManager from '../../utils/ws.js'
+import { request } from '@/utils/request.js'
+import RedTabBar from '@/components/RedTabBar.vue'
 
-                // 解析并构造新列表项
-                const timeStr = msg && msg.timestamp ? new Date(msg.timestamp).toLocaleString() : new Date().toLocaleString();
-                const fromUser = msg && msg.senderType === 'PHOTOGRAPHER' ? '摄影师' : ((msg && msg.senderType) || '系统');
-                const content = (msg && msg.content) || '收到一条新消息';
-                const conversationId = msg && (msg.conversationId || msg.cid);
-
-                // UI 提示
-                try { uni.showToast({ title: content, icon: 'none', duration: 2000 }); } catch (_) {}
-
-                // 合并到会话列表：若匹配到同一会话则更新置顶，否则插入新项
-                const newItem = {
-                    avatar: '/static/logo.png',
-                    user: fromUser,
-                    time: timeStr,
-                    content: content,
-                    conversationId: conversationId
-                };
-                let updated = false;
-                if (conversationId) {
-                    const idx = this.messages.findIndex(m => m.conversationId === conversationId);
-                    if (idx !== -1) {
-                        const merged = { ...this.messages[idx], ...newItem };
-                        const arr = [...this.messages];
-                        arr.splice(idx, 1);
-                        this.messages = [merged, ...arr];
-                        updated = true;
-                    }
-                }
-                if (!updated) {
-                    this.messages = [newItem, ...this.messages];
-                }
-            });
-        },
-        methods: {
-            async loadConversations() {
-                this.loading = true;
-                try {
-                    console.log('正在拉取会话列表...');
-                    const res = await request({ url: '/client/conversation/list', method: 'GET' });
-                    console.log('会话列表响应:', res);
-                    
-                    // 兼容各种返回结构
-                    const raw = (res.data && res.data.data) ? res.data.data : res.data;
-                    const list = Array.isArray(raw) ? raw : [];
-                    
-                    const mapped = list.map(c => {
-                        // 针对后端直接返回字符串列表（微信昵称）的情况进行特殊处理
-                        if (typeof c === 'string') {
-                            return {
-                                avatar: '/static/logo.png', // 默认头像
-                                user: c, // 昵称
-                                content: '点击查看消息(需后端升级)', // 提示用户
-                                time: '',
-                                conversationId: '', // 缺少会话ID
-                                partnerUserId: ''   // 缺少用户ID
-                            };
-                        }
-                        
-                        const avatar = c.avatar || c.userAvatar || c.partnerAvatar || '/static/logo.png';
-                        const name = c.nickName || c.username || c.name || c.partnerName || '会话';
-                        const lastMsg = c.lastMessage || c.content || c.preview || '';
-                        const ts = c.lastTime || c.updateTime || c.updatedAt || c.timestamp;
-                        const timeStr = ts ? new Date(ts).toLocaleString() : '';
-                        const partnerUserId = c.partnerUserId || c.partnerId || c.targetUserId || c.otherUserId || c.userIdOther || c.userId2;
-                        
-                        return {
-                            avatar,
-                            user: name,
-                            content: lastMsg,
-                            time: timeStr,
-                            conversationId: c.conversationId || c.id || c.cid,
-                            partnerUserId
-                        };
-                    });
-                    this.messages = mapped;
-                } catch (e) {
-                    console.error('拉取会话列表失败:', e);
-                    try { uni.showToast({ title: '获取会话失败', icon: 'none' }); } catch (_) {}
-                } finally {
-                    this.loading = false;
-                }
-            },
-            async openChat(item) {
-                console.log('点击会话项:', item);
-                let convId = item.conversationId;
-                let targetUserId = item.partnerUserId;
-                
-                // 如果只有 targetUserId 没有 convId，尝试调用创建接口获取 convId
-                if (!convId && targetUserId) {
-                    uni.showLoading({ title: '进入会话...' });
-                    try {
-                        const res = await request({
-                            url: '/client/conversation/create',
-                            method: 'POST',
-                            data: { targetUserId: targetUserId }
-                        });
-                        // 兼容返回 Long 或者 Result<Long>
-                        convId = (res.data && res.data.data) ? res.data.data : res.data;
-                        uni.hideLoading();
-                    } catch (e) {
-                        console.error('获取会话ID失败', e);
-                        uni.hideLoading();
-                        uni.showToast({ title: '进入会话失败', icon: 'none' });
-                        return;
-                    }
-                }
-
-                // 如果有会话ID，直接跳转
-                if (convId) {
-                    const name = item.user || '会话'
-                    const avatar = item.avatar || '/static/logo.png'
-                    uni.navigateTo({
-                        url: `/pages/conversation/chat?convId=${encodeURIComponent(convId)}&targetName=${encodeURIComponent(name)}&targetAvatar=${encodeURIComponent(avatar)}${targetUserId ? `&targetUserId=${encodeURIComponent(targetUserId)}` : ''}`
-                    })
-                    return;
-                }
-                
-                uni.showModal({
-                    title: '无法进入会话',
-                    content: '后端接口仅返回了昵称，缺少 conversationId 或 partnerUserId。请更新后端 /client/conversation/list 接口以返回完整对象。',
-                    showCancel: false
-                });
-            }
-        }
+export default {
+  components: {
+    RedTabBar
+  },
+  data() {
+    return {
+      conversations: [],
+      loading: false,
+      pageActive: false,
+      subscribed: false
     }
+  },
+  onLoad() {
+    this.pageActive = true
+    if (!this.subscribed) {
+      this.subscribed = true
+      wsManager.subscribeUserMessages((msg) => {
+        if (!this.pageActive) return
+        if (!msg?.conversationId) return
+        this.loadConversations()
+      })
+    }
+    this.handleProfileUpdated = () => {
+      if (!this.pageActive) return
+      this.loadConversations()
+    }
+    uni.$on('user-profile-updated', this.handleProfileUpdated)
+  },
+  onShow() {
+    this.pageActive = true
+    try {
+      uni.hideTabBar()
+    } catch (_) {}
+    this.loadConversations()
+  },
+  onUnload() {
+    this.pageActive = false
+    if (this.handleProfileUpdated) {
+      uni.$off('user-profile-updated', this.handleProfileUpdated)
+    }
+  },
+  methods: {
+    async loadConversations() {
+      this.loading = true
+      try {
+        const res = await request({ url: '/client/conversation/list', method: 'GET' })
+        const list = res?.data?.data || []
+        this.conversations = list.map(item => ({
+          conversationId: item.conversationId,
+          partnerUserId: item.partnerUserId,
+          avatar: item.avatar,
+          avatarLoadFailed: false,
+          user: item.nickName,
+          content: item.lastMessage,
+          time: this.formatTime(item.lastTime),
+          orderId: item.orderId,
+          orderNo: item.orderNo,
+          orderTitle: item.orderTitle,
+          orderStatus: item.orderStatus,
+          bookingTime: item.bookingTime,
+          unreadCount: item.unreadCount || 0
+        }))
+      } catch (e) {
+        console.error('load conversations failed', e)
+        uni.showToast({ title: '获取会话失败', icon: 'none' })
+      } finally {
+        this.loading = false
+      }
+    },
+    async openChat(item) {
+      let conversationId = item.conversationId
+      if (!conversationId && item.partnerUserId) {
+        const res = await request({
+          url: '/client/conversation/create',
+          method: 'POST',
+          data: {
+            targetUserId: item.partnerUserId,
+            orderNo: item.orderNo
+          }
+        })
+        conversationId = res?.data?.data
+      }
+      if (!conversationId) {
+        uni.showToast({ title: '进入会话失败', icon: 'none' })
+        return
+      }
+      uni.navigateTo({
+        url: `/pages/conversation/chat?convId=${encodeURIComponent(conversationId)}&targetUserId=${encodeURIComponent(item.partnerUserId || '')}&targetName=${encodeURIComponent(item.user || '')}&targetAvatar=${encodeURIComponent(item.avatar || '')}&orderNo=${encodeURIComponent(item.orderNo || '')}&orderTitle=${encodeURIComponent(item.orderTitle || '')}&bookingTime=${encodeURIComponent(item.bookingTime || '')}&orderStatus=${encodeURIComponent(item.orderStatus ?? '')}`
+      })
+    },
+    formatTime(value) {
+      if (!value) return ''
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return value
+      const month = `${date.getMonth() + 1}`.padStart(2, '0')
+      const day = `${date.getDate()}`.padStart(2, '0')
+      const hour = `${date.getHours()}`.padStart(2, '0')
+      const minute = `${date.getMinutes()}`.padStart(2, '0')
+      return `${month}-${day} ${hour}:${minute}`
+    },
+    getInitial(name) {
+      const text = (name || '').trim()
+      return text ? text.slice(0, 1).toUpperCase() : 'U'
+    },
+    markAvatarFailed(conversationId) {
+      this.conversations = this.conversations.map(item => (
+        item.conversationId === conversationId
+          ? { ...item, avatarLoadFailed: true }
+          : item
+      ))
+    },
+    statusText(status) {
+      const map = {
+        0: '待支付',
+        1: '待接单',
+        2: '待拍摄',
+        3: '拍摄中',
+        4: '待交付',
+        5: '已完成',
+        6: '已取消',
+        7: '已关闭'
+      }
+      return map[status] || '订单处理中'
+    }
+  }
+}
 </script>
 
 <style>
-	.container {
-		display: flex;
-		flex-direction: column;
-		height: 100vh;
-		background-color: #f5f5f5;
-	}
-
-	.content {
-		flex: 1;
-		padding: 10px;
-	}
-
-	.message-list {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.message-item {
-		display: flex;
-		background-color: white;
-		border-radius: 8px;
-		padding: 15px;
-		margin-bottom: 10px;
-		box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
-	}
-
-	.message-avatar {
-		width: 50px;
-		height: 50px;
-		border-radius: 50%;
-		overflow: hidden;
-		margin-right: 15px;
-	}
-
-	.message-avatar image {
-		width: 100%;
-		height: 100%;
-	}
-
-	.message-content {
-		flex: 1;
-	}
-
-	.message-header {
-		display: flex;
-		justify-content: space-between;
-		margin-bottom: 5px;
-	}
-
-	.message-user {
-		font-weight: bold;
-		color: #333;
-	}
-
-	.message-time {
-		font-size: 12px;
-		color: #999;
-	}
-
-    .message-text {
-        color: #666;
-        font-size: 14px;
-    }
-    .empty, .loading {
-        padding: 20px;
-        text-align: center;
-        color: #999;
-    }
+.page {
+  min-height: 100vh;
+  padding: 24rpx 24rpx 220rpx;
+  background:
+    radial-gradient(circle at top left, rgba(255, 209, 102, 0.24), transparent 32%),
+    linear-gradient(180deg, #fffaf3 0%, #f5f7fb 100%);
+}
+.hero { padding: 18rpx 8rpx 26rpx; }
+.hero-title {
+  display: block;
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #1f2a37;
+}
+.hero-sub {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #7b8794;
+}
+.state-card {
+  margin-top: 16rpx;
+  padding: 36rpx 28rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.9);
+  color: #6b7280;
+  text-align: center;
+  box-shadow: 0 10rpx 40rpx rgba(31, 42, 55, 0.06);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.conversation-card {
+  display: flex;
+  padding: 24rpx;
+  border-radius: 30rpx;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 14rpx 40rpx rgba(15, 23, 42, 0.08);
+}
+.avatar-wrap {
+  position: relative;
+  width: 92rpx;
+  height: 92rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
+.avatar {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 26rpx;
+  background: #eef2f7;
+}
+.avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+}
+.avatar__text {
+  color: #fff;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+.badge {
+  position: absolute;
+  top: -10rpx;
+  right: -10rpx;
+  min-width: 36rpx;
+  height: 36rpx;
+  padding: 0 10rpx;
+  border-radius: 999rpx;
+  background: #ef4444;
+  color: #fff;
+  font-size: 20rpx;
+  line-height: 36rpx;
+  text-align: center;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.top { margin-bottom: 12rpx; }
+.name {
+  max-width: 68%;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #111827;
+}
+.time {
+  margin-left: 16rpx;
+  font-size: 22rpx;
+  color: #9aa4b2;
+}
+.order-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 20rpx;
+  background: linear-gradient(135deg, #fff0da 0%, #ffe7cc 100%);
+}
+.order-chip__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #8f4f00;
+}
+.order-chip__meta {
+  font-size: 22rpx;
+  color: #b26a15;
+}
+.bottom {
+  align-items: flex-end;
+  gap: 20rpx;
+}
+.preview {
+  flex: 1;
+  min-width: 0;
+  font-size: 25rpx;
+  color: #5b6470;
+}
+.status {
+  font-size: 22rpx;
+  color: #0f766e;
+}
 </style>

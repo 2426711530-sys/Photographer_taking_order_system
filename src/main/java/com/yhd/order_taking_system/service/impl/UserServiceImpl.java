@@ -5,6 +5,7 @@ import com.yhd.order_taking_system.annotation.Desensitize;
 import com.yhd.order_taking_system.annotation.Sensitive;
 import com.yhd.order_taking_system.common.PageResult;
 import com.yhd.order_taking_system.common.Result;
+import com.yhd.order_taking_system.pojo.dto.ClientUserProfileUpdateDto;
 import com.yhd.order_taking_system.pojo.dto.LocationDto;
 import com.yhd.order_taking_system.pojo.dto.UserRequest;
 import com.yhd.order_taking_system.mapper.UserMapper;
@@ -20,6 +21,7 @@ import org.springframework.data.geo.Point;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Objects;
@@ -77,6 +79,36 @@ public class UserServiceImpl implements UserService {
         UserProfileVo userProfileVo = new UserProfileVo();
         userProfileVo.setWxAvatar(userVo.getWxAvatar());
         userProfileVo.setWxNickName(userVo.getWxNickname());
+        return Result.success(userProfileVo);
+    }
+
+    @Override
+    public Result<UserProfileVo> updateCurrentUserInfo(ClientUserProfileUpdateDto updateDto) {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            return Result.error(401, "用户未登录");
+        }
+        if (updateDto == null) {
+            return Result.error(400, "请求参数不能为空");
+        }
+
+        String wxNickname = StringUtils.hasText(updateDto.getWxNickName())
+                ? updateDto.getWxNickName().trim()
+                : (StringUtils.hasText(updateDto.getWxNickname()) ? updateDto.getWxNickname().trim() : "");
+        String wxAvatar = StringUtils.hasText(updateDto.getWxAvatar()) ? updateDto.getWxAvatar().trim() : "";
+
+        if (!StringUtils.hasText(wxNickname)) {
+            return Result.error(400, "昵称不能为空");
+        }
+        if (wxNickname.length() > 20) {
+            return Result.error(400, "昵称长度不能超过20个字符");
+        }
+
+        userMapper.updateWxProfile(userId, wxNickname, wxAvatar);
+
+        UserProfileVo userProfileVo = new UserProfileVo();
+        userProfileVo.setWxNickName(wxNickname);
+        userProfileVo.setWxAvatar(wxAvatar);
         return Result.success(userProfileVo);
     }
 

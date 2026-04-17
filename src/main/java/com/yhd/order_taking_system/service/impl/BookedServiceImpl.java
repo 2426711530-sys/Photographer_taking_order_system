@@ -1,23 +1,26 @@
 package com.yhd.order_taking_system.service.impl;
 
-
-import com.yhd.order_taking_system.mapper.*;
+import com.yhd.order_taking_system.mapper.BookedMapper;
+import com.yhd.order_taking_system.mapper.ImageLibraryMapper;
+import com.yhd.order_taking_system.mapper.PackageMapper;
+import com.yhd.order_taking_system.mapper.PhotographerMapper;
+import com.yhd.order_taking_system.mapper.UserMapper;
 import com.yhd.order_taking_system.pojo.dto.BookingDetailQueryDTO;
 import com.yhd.order_taking_system.pojo.dto.BookingDetailVO;
+import com.yhd.order_taking_system.pojo.dto.BookingRequestDTO;
 import com.yhd.order_taking_system.pojo.dto.ScheduleQueryDTO;
-import com.yhd.order_taking_system.pojo.entity.ImageLibrary;
 import com.yhd.order_taking_system.pojo.entity.Package;
 import com.yhd.order_taking_system.pojo.entity.Photographer;
+import com.yhd.order_taking_system.pojo.vo.BookSuccessMessageVo;
 import com.yhd.order_taking_system.pojo.vo.ScheduleVO;
 import com.yhd.order_taking_system.service.BookedService;
-
 import com.yhd.order_taking_system.utils.StaticUtil;
-import jodd.typeconverter.impl.LocalDateTimeConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
@@ -25,55 +28,77 @@ public class BookedServiceImpl implements BookedService {
 
     @Autowired
     private BookedMapper bookedMapper;
-    // 需要注入其他相关的Mapper
     @Autowired
     private PackageMapper packageMapper;
     @Autowired
-    ImageLibraryMapper imageLibraryMapper;
+    private ImageLibraryMapper imageLibraryMapper;
     @Autowired
     private PhotographerMapper photographerMapper;
     @Autowired
-    private UserMapper  userMapper;
+    private UserMapper userMapper;
+
     @Override
     public List<ScheduleVO> querySchedules(ScheduleQueryDTO scheduleQueryDTO) {
         Long photographerId = scheduleQueryDTO.getPhotographerId();
         LocalDate startDate = scheduleQueryDTO.getDate();
-        LocalDate endDate = startDate.plusDays(6); // 查询一周的数据
+        LocalDate endDate = startDate.plusDays(6);
         return bookedMapper.findSchedulesByPhotographerIdAndDateRange(photographerId, startDate, endDate);
     }
 
-        @Override
-        public BookingDetailVO queryBookingDetail(BookingDetailQueryDTO queryDTO) {
-            // 1. 根据套餐ID查询套餐信息
-            Package packageInfo = packageMapper.selectById(queryDTO.getPackageId());
+    @Override
+    public BookingDetailVO queryBookingDetail(BookingDetailQueryDTO queryDTO) {
+        Package packageInfo = packageMapper.selectById(queryDTO.getPackageId());
+        Photographer photographer = photographerMapper.selectById(packageInfo.getPhotographerId());
 
-            // 2. 根据套餐中的摄影师ID查询摄影师信息
-            Photographer photographer = photographerMapper.selectById(packageInfo.getPhotographerId());
+        ScheduleQueryDTO scheduleQueryDTO = new ScheduleQueryDTO();
+        scheduleQueryDTO.setPhotographerId(photographer.getId());
+        scheduleQueryDTO.setDate(LocalDate.now());
+        List<ScheduleVO> schedules = this.querySchedules(scheduleQueryDTO);
 
-            // 3. 查询摄影师未来7天的档期
-            ScheduleQueryDTO scheduleQueryDTO = new ScheduleQueryDTO();
-            scheduleQueryDTO.setPhotographerId(photographer.getId());
-            scheduleQueryDTO.setDate(LocalDate.now());
-            List<ScheduleVO> schedules = this.querySchedules(scheduleQueryDTO);
+        BookingDetailVO bookingDetailVO = new BookingDetailVO();
+        bookingDetailVO.setPhotographerName(photographer.getRealName());
+        bookingDetailVO.setPhotographerPhone(photographer.getPhone());
+        bookingDetailVO.setPhotographerAvatar(userMapper.getWxAvatar(photographer.getUserId()));
+        bookingDetailVO.setPackageCoverImage(
+                imageLibraryMapper.QueryOneByIdAndStyle(queryDTO.getPackageId(), StaticUtil.RELATED_STYLE_PACKAGE_COVER)
+        );
+        bookingDetailVO.setPackageTitle(packageInfo.getTitle());
+        bookingDetailVO.setSchedules(schedules);
+        bookingDetailVO.setPhotographerId(photographer.getId());
+        return bookingDetailVO;
+    }
 
-            // 4. 组装返回VO
-            BookingDetailVO bookingDetailVO = new BookingDetailVO();
-            bookingDetailVO.setPhotographerName(photographer.getRealName());
-            bookingDetailVO.setPhotographerPhone(photographer.getPhone());
-            //根据userId查询用户信息
-            Long userId = photographer.getUserId();
-            bookingDetailVO.setPhotographerAvatar(userMapper.getWxAvatar(userId));
-            //根据postId和style查询封面照片
-            String coverImageUrl = imageLibraryMapper.QueryOneByIdAndStyle(queryDTO.getPackageId(), StaticUtil.RELATED_STYLE_PACKAGE_COVER);
-            bookingDetailVO.setPackageCoverImage(coverImageUrl);
+    @Override
+    public BookSuccessMessageVo buildBookSuccessMessage(BookingRequestDTO bookingRequestDTO) {
+        Package packageInfo = packageMapper.selectById(bookingRequestDTO.getPackageId());
+        Photographer photographer = photographerMapper.selectById(bookingRequestDTO.getPhotographerId());
 
-            bookingDetailVO.setPackageTitle(packageInfo.getTitle());
-            bookingDetailVO.setSchedules(schedules);
-            bookingDetailVO.setPhotographerId(photographer.getId());//设置摄影师id
-            return bookingDetailVO;
+        BookSuccessMessageVo vo = new BookSuccessMessageVo();
+        vo.setOrderNo(bookingRequestDTO.getOrderOn());
+        vo.setPackageTitle(packageInfo != null ? packageInfo.getTitle() : bookingRequestDTO.getPackageTitle());
+        vo.setBookingTime(bookingRequestDTO.getBookingTime());
+        vo.setPhotographerId(bookingRequestDTO.getPhotographerId());
+        vo.setPhotographerUserId(photographer != null ? photographer.getUserId() : null);
+        vo.setPhotographerName(bookingRequestDTO.getPhotographerName());
+        vo.setNumberOfPeople(bookingRequestDTO.getNumberOfPeople());
+        vo.setRemarks(bookingRequestDTO.getRemarks());
+        vo.setPhotographerPhone(bookingRequestDTO.getPhotographerPhone());
+        vo.setStatus(0);
+        vo.setPrice(packageInfo != null ? packageInfo.getPrice() : null);
+        vo.setOriginalPrice(packageInfo != null ? packageInfo.getOriginalPrice() : null);
+        vo.setServiceLocation(bookingRequestDTO.getServiceLocation());
+        vo.setContactName(bookingRequestDTO.getContactName());
+        vo.setContactPhone(bookingRequestDTO.getContactPhone());
+
+        try {
+            LocalDateTime dateTime = LocalDateTime.parse(
+                    bookingRequestDTO.getBookingTime(),
+                    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+            );
+            vo.setServiceDate(dateTime.toLocalDate().toString());
+            vo.setServiceTime(dateTime.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
+        } catch (Exception ignored) {
         }
-
-
+        return vo;
+    }
 }
-
-

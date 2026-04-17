@@ -1,3 +1,6 @@
+---
+alwaysApply: false
+---
 # 技能：全栈产品经理与系统架构师 (PM & Architect)
 
 ## 1. 核心任务

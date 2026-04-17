@@ -53,4 +53,8 @@ public class  StaticUtil {
 
         public static final String CHAT_CONVERSATION_KEY_PREFIX = "chat:roomList:user:id";
         public static final String CHAT_MESSAGES_KEY_PREFIX = "chat:room:id:";
+        public static final String CHAT_CONV_SUMMARY_KEY_PREFIX = "chat:conv:summary:";
+        public static final String CHAT_CONV_LAST_KEY_PREFIX = "chat:conv:last:";
+        public static final String CHAT_CONV_RECENT_KEY_PREFIX = "chat:conv:recent:";
+        public static final String CHAT_UNREAD_KEY_PREFIX = "chat:unread:";
 }

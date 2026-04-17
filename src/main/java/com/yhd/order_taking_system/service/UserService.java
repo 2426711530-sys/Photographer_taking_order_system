@@ -2,6 +2,7 @@ package com.yhd.order_taking_system.service;
 
 import com.yhd.order_taking_system.common.PageResult;
 import com.yhd.order_taking_system.common.Result;
+import com.yhd.order_taking_system.pojo.dto.ClientUserProfileUpdateDto;
 import com.yhd.order_taking_system.pojo.dto.LocationDto;
 import com.yhd.order_taking_system.pojo.dto.UserRequest;
 import com.yhd.order_taking_system.pojo.vo.UserProfileVo;
@@ -19,6 +20,8 @@ public interface UserService {
     Result<UserVo> getOne(Long id);
 
     Result<UserProfileVo> getCurrentUserInfo();
+
+    Result<UserProfileVo> updateCurrentUserInfo(ClientUserProfileUpdateDto updateDto);
     
     /**
      * 更新用户位置信息

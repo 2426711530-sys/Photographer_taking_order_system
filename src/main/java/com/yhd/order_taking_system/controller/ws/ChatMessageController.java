@@ -8,7 +8,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
 import java.security.Principal;
-import java.util.HashMap;
 import java.util.Map;
 
 @Controller
@@ -24,19 +23,19 @@ public class ChatMessageController {
 
     @MessageMapping("/chat/send")
     public void send(Principal principal, Map<String, Object> payload) throws Exception {
-        String conversationId = (String) payload.get("conversationId");
-        Long receiverId = Long.valueOf(String.valueOf(payload.get("receiverId")));
+        String conversationId = String.valueOf(payload.get("conversationId"));
         Long senderId = principal != null && principal.getName() != null ? Long.valueOf(principal.getName()) : null;
-        Map<String, Object> message = new HashMap<>();
-        message.put("conversationId", conversationId);
-        message.put("senderId", senderId);
-        message.put("receiverId", receiverId);
-        message.put("messageType", payload.get("messageType"));
-        message.put("content", payload.get("content"));
-        message.put("timestamp", System.currentTimeMillis());
-        conversationService.appendMessage(conversationId, message);
-        String s = objectMapper.writeValueAsString(message);
-        messagingTemplate.convertAndSendToUser(String.valueOf(receiverId), "/topic/messages", s);
-        messagingTemplate.convertAndSendToUser(String.valueOf(senderId), "/topic/messages", s);
+        payload.put("senderId", senderId);
+        payload.putIfAbsent("timestamp", System.currentTimeMillis());
+
+        Map<String, Object> saved = conversationService.appendMessage(conversationId, payload);
+        String body = objectMapper.writeValueAsString(saved);
+
+        if (saved.get("receiverId") != null) {
+            messagingTemplate.convertAndSendToUser(String.valueOf(saved.get("receiverId")), "/topic/messages", body);
+        }
+        if (saved.get("senderId") != null) {
+            messagingTemplate.convertAndSendToUser(String.valueOf(saved.get("senderId")), "/topic/messages", body);
+        }
     }
 }

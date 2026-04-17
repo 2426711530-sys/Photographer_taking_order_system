@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yhd.order_taking_system.mapper.PostCommentMapper">
+    <select id="selectTopLevelComments" resultType="com.yhd.order_taking_system.pojo.vo.PostCommentVo">
+        SELECT pc.id,
+               pc.post_id AS postId,
+               pc.user_id AS userId,
+               pc.parent_comment_id AS parentCommentId,
+               pc.reply_to_user_id AS replyToUserId,
+               pc.content,
+               pc.like_count AS likeCount,
+               pc.reply_count AS replyCount,
+               pc.create_time AS createTime,
+               u.wx_nickname AS userNickname,
+               u.wx_avatar AS userAvatar
+        FROM post_comment pc
+                 LEFT JOIN user u ON pc.user_id = u.id
+        WHERE pc.post_id = #{postId}
+          AND pc.parent_comment_id IS NULL
+          AND pc.status = 1
+        ORDER BY pc.create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="selectRepliesByParentIds" resultType="com.yhd.order_taking_system.pojo.vo.PostCommentVo">
+        SELECT pc.id,
+               pc.post_id AS postId,
+               pc.user_id AS userId,
+               pc.parent_comment_id AS parentCommentId,
+               pc.reply_to_user_id AS replyToUserId,
+               ru.wx_nickname AS replyToUserNickname,
+               pc.content,
+               pc.like_count AS likeCount,
+               pc.reply_count AS replyCount,
+               pc.create_time AS createTime,
+               u.wx_nickname AS userNickname,
+               u.wx_avatar AS userAvatar
+        FROM post_comment pc
+                 LEFT JOIN user u ON pc.user_id = u.id
+                 LEFT JOIN user ru ON pc.reply_to_user_id = ru.id
+        WHERE pc.parent_comment_id IN
+        <foreach collection="parentIds" item="parentId" open="(" close=")" separator=",">
+            #{parentId}
+        </foreach>
+          AND pc.status = 1
+        ORDER BY pc.create_time ASC
+    </select>
+</mapper>

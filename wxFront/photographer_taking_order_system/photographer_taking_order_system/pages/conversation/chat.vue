@@ -1,38 +1,154 @@
 <template>
-  <view class="chat-container">
-    <scroll-view class="chat-scroll" :scroll-y="true" :scroll-top="scrollTop" @scroll="onScroll">
-      <view class="chat-header">
-        <image class="chat-avatar" :src="targetAvatar" mode="aspectFill" />
-        <text class="chat-title">{{ targetName }}</text>
+  <view class="page">
+    <view class="topbar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="topbar-inner">
+        <view class="nav-btn" @click="goBack">
+          <view class="nav-arrow"></view>
+        </view>
+        <image
+          v-if="targetAvatar && !targetAvatarLoadFailed"
+          class="topbar-avatar"
+          :src="targetAvatar"
+          mode="aspectFill"
+          @error="targetAvatarLoadFailed = true"
+        />
+        <view v-else class="topbar-avatar topbar-avatar--fallback">
+          <text class="avatar-fallback__text">{{ getInitial(targetName) }}</text>
+        </view>
+        <view class="topbar-meta">
+          <text class="topbar-name">{{ targetName || '会话' }}</text>
+          <text class="topbar-sub">{{ topbarSubtitle }}</text>
+        </view>
+        <view class="nav-btn nav-btn--ghost">
+          <text class="nav-dots">...</text>
+        </view>
+      </view>
+    </view>
+
+    <scroll-view class="scroll" scroll-y :scroll-into-view="scrollIntoView">
+      <view class="order-stack" v-if="orderCards.length">
+        <view class="order-stack__deck" @click="toggleOrderStack">
+          <view
+            v-for="(card, index) in deckCards"
+            :key="card.orderNo || index"
+            class="order-stack__layer"
+            :class="{ 'order-stack__layer--active': orderCard && card.orderNo === orderCard.orderNo }"
+            :style="getDeckStyle(index)"
+          >
+            <view class="order-stack__layer-top">
+              <text class="order-stack__layer-title">{{ card.orderTitle || orderTitleFallback || '预约单' }}</text>
+              <text class="order-stack__layer-status">{{ statusText(card.orderStatus) }}</text>
+            </view>
+            <text class="order-stack__layer-sub">{{ card.bookingTime || '待确认时间' }}</text>
+            <text class="order-stack__layer-no">订单号 {{ card.orderNo || '生成中' }}</text>
+          </view>
+        </view>
+
+        <view class="order-stack__toggle" @click="toggleOrderStack">
+          <text class="order-stack__toggle-text">
+            {{ orderStackExpanded ? '收起预约单' : `展开查看全部预约单(${orderCards.length})` }}
+          </text>
+        </view>
+
+        <view class="order-stack__expanded" v-if="orderStackExpanded">
+          <scroll-view class="order-stack__list" scroll-y>
+            <view
+              v-for="(card, index) in orderCards"
+              :key="card.orderNo || index"
+              class="order-stack__item"
+              :class="{ 'order-stack__item--active': orderCard && card.orderNo === orderCard.orderNo }"
+              @click="selectOrderCard(card)"
+            >
+              <view class="order-stack__item-main">
+                <text class="order-stack__item-title">{{ card.orderTitle || '预约单' }}</text>
+                <text class="order-stack__item-time">{{ card.bookingTime || '待确认时间' }}</text>
+              </view>
+              <text class="order-stack__item-badge">{{ statusText(card.orderStatus) }}</text>
+            </view>
+          </scroll-view>
+        </view>
+
+        <view class="ticket-banner" v-if="orderCard">
+          <view class="ticket-banner__head">
+            <view class="ticket-banner__title-wrap">
+              <text class="ticket-banner__title">{{ orderCard.orderTitle || orderTitleFallback || '预约单' }}</text>
+              <text class="ticket-banner__desc">订单号 {{ orderCard.orderNo || '生成中' }}</text>
+            </view>
+            <text class="ticket-banner__status">{{ statusText(orderCard.orderStatus) }}</text>
+          </view>
+
+          <view class="ticket-banner__meta">
+            <text class="ticket-chip">{{ orderCard.bookingTime || bookingTimeFallback || '待确认时间' }}</text>
+            <text class="ticket-chip">{{ orderCard.numberOfPeople || '-' }}人</text>
+            <text class="ticket-chip" v-if="orderCard.photographerPhone">{{ orderCard.photographerPhone }}</text>
+          </view>
+
+          <view class="ticket-banner__meta ticket-banner__meta--detail">
+            <text class="ticket-detail" v-if="orderCard.serviceLocation">地点 {{ orderCard.serviceLocation }}</text>
+            <text class="ticket-detail" v-if="orderCard.contactName">联系人 {{ orderCard.contactName }}</text>
+            <text class="ticket-detail" v-if="orderCard.contactPhone">电话 {{ orderCard.contactPhone }}</text>
+          </view>
+
+          <view class="ticket-banner__actions">
+            <view class="mini-action" @click="copyOrderNo">复制订单号</view>
+            <view class="mini-action" @click="callPhotographer">电话</view>
+            <view class="mini-action mini-action--primary" @click="viewOrder">查看详情</view>
+          </view>
+        </view>
       </view>
 
       <view class="chat-list">
-        <view v-for="(m, idx) in messages" :key="idx" :class="['chat-row', m.self ? 'me' : 'other']">
-          <image class="bubble-avatar" :src="m.self ? myAvatar : targetAvatar" mode="aspectFill" />
-          <view class="bubble">
-            <image v-if="m.messageType === 'IMAGE'" :src="m.content" mode="widthFix" class="bubble-image" @click="previewImage(m.content)" />
-            <text v-else class="bubble-text">{{ m.content }}</text>
-            <text class="bubble-time">{{ m.time }}</text>
+        <view
+          v-for="(item, index) in messages"
+          :key="item.localId || item.messageId || index"
+          :id="`msg-${index}`"
+          :class="['message-row', item.self ? 'me' : 'other']"
+        >
+          <image
+            v-if="item.self ? (myAvatar && !myAvatarLoadFailed) : (targetAvatar && !targetAvatarLoadFailed)"
+            class="bubble-avatar"
+            :src="item.self ? myAvatar : targetAvatar"
+            mode="aspectFill"
+            @error="handleBubbleAvatarError(item.self)"
+          />
+          <view v-else class="bubble-avatar bubble-avatar--fallback">
+            <text class="avatar-fallback__text">{{ getInitial(item.self ? myNickname : targetName) }}</text>
+          </view>
+          <view class="bubble-wrap">
+            <view v-if="!item.self" class="bubble-name">{{ targetName || '对方' }}</view>
+            <view :class="['bubble', item.messageType === 'ORDER_CARD' ? 'bubble-order' : '']">
+              <image
+                v-if="item.messageType === 'IMAGE'"
+                class="bubble-image"
+                :src="item.content"
+                mode="widthFix"
+                @click="previewImage(item.content)"
+              />
+              <view v-else-if="item.messageType === 'ORDER_CARD'" class="bubble-order__inner">
+                <text class="bubble-order__title">共享了一张预约单</text>
+                <text class="bubble-order__text">{{ item.content }}</text>
+              </view>
+              <text v-else class="bubble-text">{{ item.content }}</text>
+            </view>
+            <text class="bubble-time" :class="{ 'bubble-time--me': item.self }">{{ item.time }}</text>
           </view>
         </view>
       </view>
     </scroll-view>
 
-    <view class="chat-input-bar">
-      <input class="chat-input" v-model="inputText" placeholder="输入消息..." confirm-type="send" @confirm="sendMessage" />
-      <view class="chat-plus" @click="togglePanel">+</view>
-      <button class="chat-send" type="primary" @click="sendMessage" v-if="inputText">发送</button>
-      <button class="chat-send" type="primary" v-else disabled>发送</button>
+    <view class="toolbar">
+      <view class="voice-btn">
+        <text class="voice-icon">Mic</text>
+      </view>
+      <input class="input" v-model="inputText" placeholder="发消息..." confirm-type="send" @confirm="sendMessage" />
+      <view class="send-btn" :class="{ disabled: !inputText.trim() }" @click="sendMessage">发送</view>
+      <view class="plus-btn" @click="togglePanel">+</view>
     </view>
 
-    <view class="chat-panel" v-if="showPanel">
+    <view class="panel" v-if="showPanel">
       <view class="panel-item" @click="chooseImage">
         <image src="/static/message.png" class="panel-icon" mode="aspectFit" />
         <text class="panel-text">照片</text>
-      </view>
-      <view class="panel-item">
-        <image src="/static/home.png" class="panel-icon" mode="aspectFit" />
-        <text class="panel-text">位置</text>
       </view>
     </view>
   </view>
@@ -42,455 +158,812 @@
 import wsManager from '@/utils/ws.js'
 import { request } from '@/utils/request.js'
 import { getCurrentEnvConfig } from '@/utils/env.js'
-import { pollImageAvailability } from '@/utils/image-tools.js'
 
 export default {
   data() {
     return {
       convId: '',
       targetUserId: '',
-      targetName: '会话对象',
-      targetAvatar: '/static/logo.png',
-      myAvatar: '/static/logo.png',
-      messages: [],
+      targetName: '',
+      targetAvatar: '',
+      myAvatar: '',
+      myNickname: '',
+      myAvatarLoadFailed: false,
+      targetAvatarLoadFailed: false,
       inputText: '',
-      scrollTop: 0,
-      showPanel: false
+      messages: [],
+      showPanel: false,
+      scrollIntoView: '',
+      pageActive: false,
+      statusBarHeight: 20,
+      orderNoFallback: '',
+      orderTitleFallback: '',
+      bookingTimeFallback: '',
+      orderStatusFallback: '',
+      orderCard: null,
+      orderCards: [],
+      orderStackExpanded: false
+    }
+  },
+  computed: {
+    topbarSubtitle() {
+      if (this.orderCard?.bookingTime) return this.orderCard.bookingTime
+      if (this.bookingTimeFallback) return this.bookingTimeFallback
+      return '在线沟通中'
+    },
+    deckCards() {
+      return (this.orderCards || []).slice(0, 3)
     }
   },
   onLoad(options) {
+    this.pageActive = true
+    const systemInfo = uni.getSystemInfoSync ? uni.getSystemInfoSync() : {}
+    this.statusBarHeight = systemInfo.statusBarHeight || 20
     this.convId = options.convId || ''
     this.targetUserId = options.targetUserId || ''
-    this.targetName = decodeURIComponent(options.targetName || '会话对象')
-    this.targetAvatar = decodeURIComponent(options.targetAvatar || '/static/logo.png')
+    this.targetName = decodeURIComponent(options.targetName || '')
+    this.targetAvatar = decodeURIComponent(options.targetAvatar || '')
+    this.orderNoFallback = decodeURIComponent(options.orderNo || '')
+    this.orderTitleFallback = decodeURIComponent(options.orderTitle || '')
+    this.bookingTimeFallback = decodeURIComponent(options.bookingTime || '')
+    this.orderStatusFallback = decodeURIComponent(options.orderStatus || '')
 
-    // 检查当前用户ID是否存在
-    const uid = uni.getStorageSync('userId')
-    if (!uid) {
-      console.warn('本地存储缺少 userId，历史消息可能无法正确区分发送者')
-      // 尝试重新获取或提示用户
-      // uni.showToast({ title: '用户信息缺失，请重新登录', icon: 'none' })
+    this.restoreCurrentUser()
+    this.orderCard = {
+      orderNo: this.orderNoFallback,
+      orderTitle: this.orderTitleFallback,
+      bookingTime: this.bookingTimeFallback,
+      orderStatus: this.orderStatusFallback === '' ? null : Number(this.orderStatusFallback),
+      photographerName: this.targetName
     }
+    this.orderCards = this.orderCard.orderNo ? [this.orderCard] : []
 
-    // 进入页面后优先加载最近消息历史
-    if (this.convId) {
-      this.loadHistory()
-    }
+    this.loadHistory()
+    this.loadCurrentUserProfile()
+    this.loadContext()
+    this.clearUnread()
 
-    // 订阅用户私有消息并按会话ID过滤
     wsManager.subscribeUserMessages((msg) => {
-      try {
-        const cid = msg?.conversationId || msg?.cid
-        if (!cid || cid !== this.convId) return
-        const content = msg?.content || ''
-        const ts = msg?.timestamp || Date.now()
-        const timeStr = new Date(ts).toLocaleString()
-        const senderId = msg?.senderId
-        const messageType = msg?.messageType || 'TEXT' // 获取消息类型
-        const self = senderId ? this.isSelf(senderId) : false
-        
-        // 简单去重：如果是自己发送的消息，且内容已存在于列表中（通常是本地回显），则不添加
-        if (self) {
-             const exists = this.messages.some(m => 
-                 (m.content === content && m.self) || 
-                 (m.serverUrl === content && m.self) // 检查待处理的本地消息
-             );
-             if (exists) return; 
-        }
-        
-        this.messages = [...this.messages, { content, time: timeStr, self, senderId, messageType }]
-        this.$nextTick(() => this.scrollToBottom())
-      } catch (_) {}
+      if (!this.pageActive) return
+      if (!msg?.conversationId || msg.conversationId !== this.convId) return
+      this.receiveMessage(msg)
     })
 
-    // 可选：拉取历史消息（若后端提供）
-    // this.loadHistory()
+    this.handleProfileUpdated = (payload = {}) => {
+      const nickName = payload.wxNickName || payload.wxNickname || ''
+      const avatar = payload.wxAvatar || ''
+      if (nickName) this.myNickname = nickName
+      this.myAvatar = avatar
+      this.myAvatarLoadFailed = false
+    }
+    uni.$on('user-profile-updated', this.handleProfileUpdated)
   },
   onUnload() {
-    if (this.convId) wsManager.unsubscribeRoom(this.convId)
+    this.pageActive = false
+    if (this.handleProfileUpdated) {
+      uni.$off('user-profile-updated', this.handleProfileUpdated)
+    }
   },
   methods: {
-    isSelf(senderId) {
+    restoreCurrentUser() {
       try {
-        const uid = uni.getStorageSync('userId')
-        return uid && String(uid) === String(senderId)
-      } catch (_) { return false }
-    },
-    scrollToBottom() {
-      // 简化处理：每次追加消息后滚到底
-      this.scrollTop = this.scrollTop + 100
-    },
-    onScroll() {},
-    togglePanel() {
-      this.showPanel = !this.showPanel
-      if (this.showPanel) {
-        this.$nextTick(() => this.scrollToBottom())
-      }
-    },
-    previewImage(url) {
-      uni.previewImage({
-        urls: [url]
-      })
-    },
-    chooseImage() {
-      uni.chooseImage({
-        count: 9, // 支持选择多张
-        sizeType: ['original', 'compressed'],
-        sourceType: ['album', 'camera'],
-        success: (res) => {
-          const tempFilePaths = res.tempFilePaths;
-          // 遍历处理每一张图片
-          tempFilePaths.forEach(path => {
-             // 1. 本地回显（构造临时消息）
-             const tempMsg = {
-                 content: path,
-                 time: new Date().toLocaleString(),
-                 self: true,
-                 senderId: uni.getStorageSync('userId'),
-                 messageType: 'IMAGE',
-                 isLocal: true // 标记为本地消息
-             };
-             this.messages.push(tempMsg);
-             this.$nextTick(() => this.scrollToBottom());
-             
-             // 2. 压缩并上传
-             this.compressAndUpload(path, tempMsg);
-          });
-          this.showPanel = false; // 选择后关闭面板
-        }
-      });
-    },
-    compressAndUpload(filePath, tempMsg) {
-        // 调用微信小程序图片压缩接口
-        uni.compressImage({
-            src: filePath,
-            quality: 80, // 压缩质量
-            success: (res) => {
-                console.log('压缩成功', res.tempFilePath);
-                this.uploadSingleImage(res.tempFilePath, tempMsg);
-            },
-            fail: (err) => {
-                console.error('压缩失败，使用原图', err);
-                this.uploadSingleImage(filePath, tempMsg);
-            }
-        });
-    },
-    uploadSingleImage(filePath, tempMsg) {
-        const config = getCurrentEnvConfig();
-        const token = uni.getStorageSync('token');
-        
-        uni.uploadFile({
-            url: config.baseUrl + '/upload/', // 使用单文件上传接口
-            filePath: filePath,
-            name: 'fill',
-            formData: {
-                folder: 'chat'
-            },
-            header: {
-                'Authorization': token.startsWith('Bearer ') ? token : 'Bearer ' + token,
-                ...(config.baseUrl.includes('ngrok') && { 'ngrok-skip-browser-warning': 'true' })
-            },
-            success: (res) => {
-                try {
-                    const data = JSON.parse(res.data);
-                    if (data.code === 200) {
-                        // 上传成功，发送WS消息
-                        const serverUrl = data.data.url;
-                        
-                        // 发送消息
-                        this.sendImageMessage(serverUrl);
-                        
-                        // 标记该临时消息对应的服务端URL，用于去重判断
-                        tempMsg.serverUrl = serverUrl;
-
-                        // 轮询检测图片链接是否可用
-                        pollImageAvailability(serverUrl).then(() => {
-                            // 图片可用后，更新本地消息内容为服务器URL
-                            tempMsg.content = serverUrl;
-                            delete tempMsg.isLocal; 
-                        }).catch(e => {
-                            console.warn('图片轮询失败，保留本地路径显示', e);
-                            // 即使失败，也可以选择保留 isLocal 状态，或者不做任何处理
-                            // 用户要求访问失败就回显本地路径，所以这里不做替换
-                        });
-                    } else {
-                        uni.showToast({ title: '上传失败: ' + (data.message || '未知错误'), icon: 'none' });
-                    }
-                } catch (e) {
-                    console.error('解析失败', e);
-                }
-            },
-            fail: (err) => {
-                console.error('上传网络错误', err);
-                uni.showToast({ title: '网络错误', icon: 'none' });
-            }
-        });
-    },
-    // 保留旧的 uploadImages 方法以防其他地方调用，但当前 chooseImage 已不再使用它
-    async uploadImages(filePaths) {
-      if (!filePaths || filePaths.length === 0) return;
-
-      uni.showLoading({ title: '上传中...' });
-
-      try {
-        // 简单实现：逐个上传或使用 Promise.all
-        // 注意：uni.uploadFile 只能一次传一个文件。
-        // 用户的后端接口 /upload/multi 可能支持 multipart/form-data 的多文件，
-        // 但 uni.uploadFile 在小程序端一次请求只能带一个 filePath。
-        // 除非我们在 App/H5 端使用 FormData。
-        // 为了兼容性，这里假设我们需要对每个文件调用一次上传，
-        // 或者后端接口其实是支持单次多文件但我们需要看环境。
-        // 鉴于用户说接口返回 List<Vo>，我们尝试构造一个循环上传，
-        // 但用户描述 "这个接口会返回Result<List<UploadImageFileVo>>"，
-        // 这暗示这可能是一个支持多文件的接口。
-        // 在 uni-app 中，如果支持多文件上传（App/H5），可以使用 files 参数。
-        // 如果是小程序，files 参数兼容性较差，通常循环调用。
-        // 这里我们先尝试使用循环单文件上传，然后收集结果。
-        // 如果用户强调用 /upload/multi 且一次性返回 list，那可能是针对 H5/App 的。
-        // 我们这里采用通用的循环上传策略，每次上传一张，模拟多张效果。
-        // 或者如果必须调用 /upload/multi 且一次传多张，需要使用 files 参数（仅 App/H5）。
-        
-        // 修正策略：既然是 photographer_taking_order_system，可能是多端。
-        // 我们先尝试用 uni.uploadFile 的 files 参数（如果支持）。
-        // 如果不支持（如微信小程序），则回退到循环上传。
-        
-        // 检查环境
-        // #ifdef H5 || APP-PLUS
-        /*
-        const files = filePaths.map((path, index) => ({
-           name: 'files', // 后端接收的字段名，通常是 files 或 file
-           uri: path 
-        }));
-        // 这里需要确认后端字段名，用户未提供，通常是 'files'
-        */
-        // #endif
-        
-        // 为了稳妥和适应 "一条一条发送url" 的需求，
-        // 我们循环上传，拿到一个发一个，或者全部传完再发。
-        // 用户说："把这个返回的list只需要url，然后按照返回list的顺序一条一条的发送url"
-        // 这意味着可能是一次请求上传了多张，然后返回了一个列表。
-        // 让我们尝试用 files 参数（仅限支持的平台）。
-        // 但考虑到微信小程序是主流，uni.uploadFile 不支持 files 参数传多文件。
-        // 微信小程序只能一次传一个。
-        // 所以我们必须模拟：
-        // 方案 A: 循环调用 uni.uploadFile (调用 /upload/multi 但每次只传一个文件，后端应该能处理 List 包含 1 个元素)
-        
-        const config = getCurrentEnvConfig();
-        const uploadUrl = config.baseUrl + '/upload/multi';
-        const token = uni.getStorageSync('token');
-        
-        // 循环上传
-        for (let i = 0; i < filePaths.length; i++) {
-          await new Promise((resolve, reject) => {
-            uni.uploadFile({
-              url: uploadUrl, 
-              filePath: filePaths[i],
-              name: 'fills', // 后端参数名为 fills
-              formData: {
-                folder: 'chat' // 指定上传目录
-              },
-              header: {
-                'Authorization': token.startsWith('Bearer ') ? token : 'Bearer ' + token,
-                ...(config.baseUrl.includes('ngrok') && { 'ngrok-skip-browser-warning': 'true' })
-              },
-              success: (uploadFileRes) => {
-                if (uploadFileRes.statusCode === 200) {
-                  try {
-                    const data = JSON.parse(uploadFileRes.data);
-                    if (data.code === 200 || data.code === 0 || data.success) { // 兼容常见结构
-                      const list = data.data || [];
-                      // 遍历结果列表发送消息
-                      list.forEach(imgVo => {
-                        if (imgVo && imgVo.url) {
-                          this.sendImageMessage(imgVo.url);
-                        }
-                      });
-                      resolve();
-                    } else {
-                      reject(new Error(data.message || '上传失败'));
-                    }
-                  } catch (e) {
-                    reject(e);
-                  }
-                } else {
-                  reject(new Error('HTTP ' + uploadFileRes.statusCode));
-                }
-              },
-              fail: (err) => {
-                reject(err);
-              }
-            });
-          });
-        }
-        
-        uni.hideLoading();
+        const raw = uni.getStorageSync('userInfo')
+        if (!raw) return
+        const userInfo = JSON.parse(raw)
+        this.myAvatar = userInfo.avatarUrl || userInfo.wxAvatar || ''
+        this.myNickname = userInfo.nickName || userInfo.wxNickName || userInfo.wxNickname || ''
+        this.myAvatarLoadFailed = false
       } catch (e) {
-        uni.hideLoading();
-        console.error('上传图片失败:', e);
-        uni.showToast({ title: '上传图片失败', icon: 'none' });
+        console.error('restore current user failed', e)
       }
     },
-    async sendImageMessage(url) {
-        try {
-        const receiverId = this.targetUserId || this.guessPeerId()
-        if (!receiverId) {
-          try { uni.showToast({ title: '缺少接收方ID', icon: 'none' }) } catch (_) {}
-          return
-        }
-        wsManager.sendToApp('/app/chat/send', {
-          conversationId: this.convId,
-          receiverId: receiverId,
-          messageType: 'IMAGE', // 明确标识为图片类型
-          content: url
+    async loadCurrentUserProfile() {
+      try {
+        const res = await request({
+          url: '/client/user/profile',
+          method: 'GET'
         })
-      } catch (e) {
-        console.warn('通过WS发送图片失败:', e)
-      }
-    },
-    async sendMessage() {
-      const text = (this.inputText || '').trim()
-      if (!text) return
-      // const now = new Date().toLocaleString()
-      // 移除本地回显，完全依赖 WebSocket 推送更新
-      // this.messages = [...this.messages, { content: text, time: now, self: true }]
-      this.inputText = ''
-      // this.$nextTick(() => this.scrollToBottom())
-
-      // 通过 STOMP 发送（后端需实现 /app/chat/send 或业务地址）
-      try {
-        const receiverId = this.targetUserId || this.guessPeerId()
-        if (!receiverId) {
-          try { uni.showToast({ title: '缺少接收方ID', icon: 'none' }) } catch (_) {}
-          return
+        const data = res?.data?.data
+        if (!data) return
+        if (data.wxAvatar) {
+          this.myAvatar = data.wxAvatar
+          this.myAvatarLoadFailed = false
         }
-        wsManager.sendToApp('/app/chat/send', {
-          conversationId: this.convId,
-          receiverId: receiverId,
-          messageType: 'TEXT',
-          content: text
-        })
+        if (data.wxNickName) {
+          this.myNickname = data.wxNickName
+        }
       } catch (e) {
-        console.warn('通过WS发送失败:', e)
-        uni.showToast({ title: '发送失败', icon: 'none' })
+        console.error('load current user profile failed', e)
       }
-    },
-    guessPeerId() {
-      // 从历史消息中找最近的非自己消息的 senderId 作为对方用户ID
-      for (let i = this.messages.length - 1; i >= 0; i--) {
-        const m = this.messages[i]
-        if (m && m.senderId && !m.self) return m.senderId
-      }
-      return null
     },
     async loadHistory() {
-      if (!this.convId) return
       try {
         const res = await request({
           url: `/client/conversation/${this.convId}/messages`,
           method: 'GET',
           data: { limit: 50 }
         })
-        // 兼容 Result.success(data) 或直接数组
-        const raw = (res && res.data && res.data.data !== undefined) ? res.data.data : (res && res.data ? res.data : [])
-        const list = Array.isArray(raw) ? raw : []
-        
-        // Debug: 打印第一条消息结构以排查 senderId 字段
-        if (list.length > 0) {
-          console.log('Historical message sample:', list[0])
-        }
-
-        // 标准化字段
-        const normalized = list.map((m) => {
-          const content = m.content || m.text || m.message || m.msg || ''
-          const ts = m.timestamp || m.time || m.createdAt || m.createdTime || m.sendTime || Date.now()
-          // 尝试多种字段名获取发送者ID
-          const senderId = m.senderId || m.fromUserId || m.fromId || m.userId || m.sender || m.from
-          const messageType = m.messageType || 'TEXT' // 获取消息类型
-          
-          return {
-            content,
-            time: ts ? new Date(ts).toLocaleString() : '',
-            self: this.isSelf(senderId),
-            senderId: senderId, // 必须保存 senderId 供 guessPeerId 使用
-            messageType
-          }
-        })
-        // 按时间升序显示，若 ts 缺失则保持原顺序
-        // 因为我们已将 ts 转成字符串，先临时按原列表索引排序以避免无 ts 排序错误
-        this.messages = normalized
-        this.$nextTick(() => this.scrollToBottom())
+        const list = res?.data?.data || []
+        this.messages = list.map((item, index) => this.normalizeMessage(item, index))
+        this.scrollToBottom()
       } catch (e) {
-        console.warn('加载历史消息失败:', e)
-        try { uni.showToast({ title: '加载历史消息失败', icon: 'none' }) } catch (_) {}
+        console.error('load history failed', e)
       }
+    },
+    async loadContext() {
+      try {
+        const res = await request({
+          url: `/client/conversation/${this.convId}/context`,
+          method: 'GET',
+          data: { orderNo: this.orderNoFallback || '' }
+        })
+        const data = res?.data?.data
+        if (!data) return
+        if (data.nickName) this.targetName = data.nickName
+        if (data.avatar) {
+          this.targetAvatar = data.avatar
+          this.targetAvatarLoadFailed = false
+        }
+        if (data.partnerUserId) this.targetUserId = data.partnerUserId
+        if (data.orderCards?.length) {
+          this.applyOrderCards(data.orderCards)
+        } else if (data.orderCard) {
+          this.applyOrderCards([data.orderCard])
+        }
+      } catch (e) {
+        console.error('load context failed', e)
+      }
+    },
+    async clearUnread() {
+      try {
+        await request({ url: `/client/conversation/${this.convId}/read`, method: 'POST' })
+      } catch (e) {
+        console.error('clear unread failed', e)
+      }
+    },
+    normalizeMessage(item, index) {
+      const senderId = item.senderId || item.fromUserId
+      return {
+        localId: item.localId || `history-${index}`,
+        messageId: item.messageId,
+        senderId,
+        self: String(senderId) === String(uni.getStorageSync('userId')),
+        content: item.content || '',
+        messageType: item.messageType || 'TEXT',
+        time: this.formatDateTime(item.timestamp || item.time)
+      }
+    },
+    receiveMessage(item) {
+      if (item.messageType === 'ORDER_CARD' || item.messageType === 'ORDER_STATUS_CHANGED') {
+        this.loadContext()
+      }
+      const normalized = this.normalizeMessage(item, Date.now())
+      const exists = this.messages.some(msg => msg.messageId && msg.messageId === normalized.messageId)
+      if (exists) return
+      this.messages.push(normalized)
+      this.scrollToBottom()
+      this.clearUnread()
+    },
+    sendMessage() {
+      const text = (this.inputText || '').trim()
+      if (!text) return
+      const receiverId = this.targetUserId || this.guessPeerId()
+      if (!receiverId) {
+        uni.showToast({ title: '缺少接收方', icon: 'none' })
+        return
+      }
+      wsManager.sendToApp('/app/chat/send', {
+        conversationId: this.convId,
+        receiverId,
+        messageType: 'TEXT',
+        content: text,
+        orderNo: this.orderCard?.orderNo || this.orderNoFallback || ''
+      })
+      this.inputText = ''
+    },
+    guessPeerId() {
+      const other = [...this.messages].reverse().find(item => !item.self && item.senderId)
+      return other ? other.senderId : this.targetUserId
+    },
+    getInitial(name) {
+      const text = (name || '').trim()
+      return text ? text.slice(0, 1).toUpperCase() : 'U'
+    },
+    handleBubbleAvatarError(isSelf) {
+      if (isSelf) {
+        this.myAvatarLoadFailed = true
+        return
+      }
+      this.targetAvatarLoadFailed = true
+    },
+    applyOrderCards(cards = []) {
+      const normalized = (cards || [])
+        .filter(Boolean)
+        .map(item => ({
+          ...item,
+          orderNo: item.orderNo || ''
+        }))
+
+      if (!normalized.length) {
+        this.orderCards = []
+        this.orderCard = null
+        return
+      }
+
+      const preferredOrderNo = this.orderCard?.orderNo || this.orderNoFallback || ''
+      if (preferredOrderNo) {
+        normalized.sort((a, b) => {
+          if (a.orderNo === preferredOrderNo) return -1
+          if (b.orderNo === preferredOrderNo) return 1
+          return 0
+        })
+      }
+
+      this.orderCards = normalized
+      this.orderCard = normalized[0]
+    },
+    toggleOrderStack() {
+      this.orderStackExpanded = !this.orderStackExpanded
+    },
+    selectOrderCard(card) {
+      if (!card) return
+      this.orderCard = card
+      this.orderCards = [card, ...this.orderCards.filter(item => item.orderNo !== card.orderNo)]
+      this.orderStackExpanded = false
+    },
+    getDeckStyle(index) {
+      const translateY = this.orderStackExpanded ? index * 18 : index * 26
+      const scale = this.orderStackExpanded ? 1 : 1 - index * 0.04
+      const opacity = 1 - index * 0.12
+      return {
+        transform: `translateY(${translateY}rpx) scale(${scale})`,
+        opacity,
+        zIndex: 30 - index
+      }
+    },
+    togglePanel() {
+      this.showPanel = !this.showPanel
+    },
+    chooseImage() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const filePath = res.tempFilePaths?.[0]
+          if (filePath) this.uploadImage(filePath)
+        }
+      })
+    },
+    uploadImage(filePath) {
+      const config = getCurrentEnvConfig()
+      const token = uni.getStorageSync('token')
+      uni.uploadFile({
+        url: config.baseUrl + '/upload/',
+        filePath,
+        name: 'fill',
+        formData: { folder: 'chat' },
+        header: {
+          Authorization: token.startsWith('Bearer ') ? token : 'Bearer ' + token,
+          ...(config.baseUrl.includes('ngrok') && { 'ngrok-skip-browser-warning': 'true' })
+        },
+        success: (res) => {
+          try {
+            const data = JSON.parse(res.data)
+            if (data.code === 200 && data.data?.url) {
+              wsManager.sendToApp('/app/chat/send', {
+                conversationId: this.convId,
+                receiverId: this.targetUserId || this.guessPeerId(),
+                messageType: 'IMAGE',
+                content: data.data.url,
+                orderNo: this.orderCard?.orderNo || this.orderNoFallback || ''
+              })
+            } else {
+              uni.showToast({ title: '图片上传失败', icon: 'none' })
+            }
+          } catch (e) {
+            uni.showToast({ title: '图片发送失败', icon: 'none' })
+          }
+        },
+        fail: () => {
+          uni.showToast({ title: '图片上传失败', icon: 'none' })
+        }
+      })
+      this.showPanel = false
+    },
+    previewImage(url) {
+      uni.previewImage({ urls: [url] })
+    },
+    scrollToBottom() {
+      this.$nextTick(() => {
+        const lastIndex = this.messages.length - 1
+        this.scrollIntoView = lastIndex >= 0 ? `msg-${lastIndex}` : ''
+      })
+    },
+    copyOrderNo() {
+      const orderNo = this.orderCard?.orderNo || this.orderNoFallback
+      if (!orderNo) {
+        uni.showToast({ title: '暂无订单号', icon: 'none' })
+        return
+      }
+      uni.setClipboardData({
+        data: orderNo,
+        success: () => uni.showToast({ title: '订单号已复制', icon: 'none' })
+      })
+    },
+    callPhotographer() {
+      const phone = this.orderCard?.photographerPhone
+      if (!phone) {
+        uni.showToast({ title: '暂无联系电话', icon: 'none' })
+        return
+      }
+      uni.makePhoneCall({ phoneNumber: phone })
+    },
+    viewOrder() {
+      if (this.orderCard?.orderId) {
+        uni.navigateTo({ url: `/pages/order/detail/detail?id=${this.orderCard.orderId}` })
+        return
+      }
+      uni.switchTab({ url: '/pages/order/list' })
+    },
+    goBack() {
+      uni.navigateBack({ delta: 1 })
+    },
+    formatDateTime(value) {
+      if (!value) return ''
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return value
+      const month = `${date.getMonth() + 1}`.padStart(2, '0')
+      const day = `${date.getDate()}`.padStart(2, '0')
+      const hour = `${date.getHours()}`.padStart(2, '0')
+      const minute = `${date.getMinutes()}`.padStart(2, '0')
+      return `${month}-${day} ${hour}:${minute}`
+    },
+    statusText(status) {
+      const map = {
+        0: '待支付',
+        1: '待接单',
+        2: '待拍摄',
+        3: '拍摄中',
+        4: '待交付',
+        5: '已完成',
+        6: '已取消',
+        7: '已关闭'
+      }
+      return map[status] || '处理中'
     }
   }
 }
 </script>
 
 <style>
-.chat-container {
+.page {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background: #f5f5f5;
+  background: #f7f7f8;
 }
-.chat-scroll { flex: 1; }
-.chat-header {
+.topbar {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18rpx);
+  border-bottom: 1rpx solid rgba(15, 23, 42, 0.05);
+}
+.topbar-inner {
   display: flex;
   align-items: center;
-  padding: 10px;
+  height: 92rpx;
+  padding: 0 18rpx;
 }
-.chat-avatar { width: 36px; height: 36px; border-radius: 50%; margin-right: 8px; }
-.chat-title { font-size: 16px; font-weight: bold; color: #333; }
-.chat-list { padding: 10px; }
-.chat-row { display: flex; margin-bottom: 10px; align-items: flex-end; }
-.chat-row.other { flex-direction: row; }
-.chat-row.me { flex-direction: row-reverse; }
-.bubble-avatar { width: 28px; height: 28px; border-radius: 50%; margin: 0 6px; }
-.bubble { max-width: 70%; background: #fff; border-radius: 8px; padding: 8px 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-.chat-row.me .bubble { background: #d9f0ff; }
-.bubble-text { font-size: 14px; color: #333; }
-.bubble-time { display: block; font-size: 10px; color: #999; margin-top: 4px; text-align: right; }
-.chat-input-bar { display: flex; padding: 8px; background: #fff; border-top: 1px solid #eee; align-items: center; }
-.chat-input { flex: 1; border: 1px solid #ddd; border-radius: 6px; padding: 8px; margin-right: 8px; }
-.chat-plus { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ccc; color: #666; font-size: 24px; line-height: 34px; text-align: center; margin-right: 8px; }
-.chat-send { width: 80px; height: 36px; line-height: 36px; font-size: 14px; padding: 0; }
-
-.chat-panel {
-  height: 150px;
-  background: #f5f5f5;
-  border-top: 1px solid #eee;
+.nav-btn {
+  width: 64rpx;
+  height: 64rpx;
   display: flex;
-  padding: 20px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
-.panel-item {
+.nav-btn--ghost {
+  margin-left: auto;
+}
+.nav-arrow {
+  width: 20rpx;
+  height: 20rpx;
+  border-left: 4rpx solid #1f2937;
+  border-bottom: 4rpx solid #1f2937;
+  transform: rotate(45deg);
+  margin-left: 8rpx;
+}
+.nav-dots {
+  font-size: 28rpx;
+  letter-spacing: 1rpx;
+  color: #1f2937;
+}
+.topbar-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
+  margin: 0 14rpx 0 6rpx;
+  background: #eef2f7;
+}
+.topbar-avatar--fallback,
+.bubble-avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+}
+.avatar-fallback__text {
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.topbar-meta {
+  min-width: 0;
+  flex: 1;
+}
+.topbar-name {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #111827;
+}
+.topbar-sub {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #9aa4b2;
+}
+.scroll {
+  flex: 1;
+  padding: 20rpx 0 24rpx;
+}
+.order-stack {
+  margin: 0 24rpx 18rpx;
+}
+.order-stack__deck {
+  position: relative;
+  padding-top: 52rpx;
+  min-height: 240rpx;
+}
+.order-stack__layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 24rpx 24rpx 28rpx;
+  border-radius: 30rpx;
+  background:
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.3), transparent 28%),
+    linear-gradient(135deg, #fff7e8 0%, #ffe4ba 100%);
+  box-shadow: 0 18rpx 40rpx rgba(191, 119, 12, 0.15);
+  transform-origin: top center;
+  transition: all 0.22s ease;
+}
+.order-stack__layer:nth-child(2) {
+  background:
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.24), transparent 28%),
+    linear-gradient(135deg, #fff5df 0%, #ffdca0 100%);
+}
+.order-stack__layer:nth-child(3) {
+  background:
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.2), transparent 28%),
+    linear-gradient(135deg, #fff0d0 0%, #ffd18a 100%);
+}
+.order-stack__layer--active {
+  box-shadow: 0 22rpx 48rpx rgba(249, 115, 22, 0.2);
+}
+.order-stack__layer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+.order-stack__layer-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #7c4700;
+}
+.order-stack__layer-status {
+  flex-shrink: 0;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.76);
+  color: #8f4f00;
+  font-size: 20rpx;
+}
+.order-stack__layer-sub,
+.order-stack__layer-no {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #9f5a09;
+}
+.order-stack__toggle {
+  margin-top: 18rpx;
+  text-align: center;
+}
+.order-stack__toggle-text {
+  display: inline-block;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.88);
+  color: #8f4f00;
+  font-size: 22rpx;
+  box-shadow: 0 8rpx 22rpx rgba(15, 23, 42, 0.06);
+}
+.order-stack__expanded {
+  margin-top: 18rpx;
+  padding: 18rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12rpx 34rpx rgba(15, 23, 42, 0.08);
+}
+.order-stack__list {
+  max-height: 320rpx;
+}
+.order-stack__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  padding: 18rpx 10rpx;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.order-stack__item:last-child {
+  border-bottom: none;
+}
+.order-stack__item--active {
+  background: linear-gradient(135deg, rgba(255, 247, 232, 0.9), rgba(255, 236, 199, 0.9));
+  border-radius: 20rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+}
+.order-stack__item-main {
+  min-width: 0;
+  flex: 1;
+}
+.order-stack__item-title {
+  display: block;
+  font-size: 25rpx;
+  color: #7c4700;
+  font-weight: 700;
+}
+.order-stack__item-time {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: #9f5a09;
+}
+.order-stack__item-badge {
+  flex-shrink: 0;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: #fff3dd;
+  color: #8f4f00;
+  font-size: 20rpx;
+}
+.ticket-banner {
+  margin-top: 18rpx;
+  padding: 20rpx;
+  border-radius: 26rpx;
+  background: linear-gradient(135deg, #fff7e8 0%, #fff2d7 100%);
+  box-shadow: 0 8rpx 24rpx rgba(217, 119, 6, 0.08);
+}
+.ticket-banner__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.ticket-banner__title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #7c4700;
+}
+.ticket-banner__desc {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: #b26a15;
+}
+.ticket-banner__status {
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.75);
+  color: #8f4f00;
+  font-size: 22rpx;
+}
+.ticket-banner__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+.ticket-banner__meta--detail {
+  margin-top: 12rpx;
+}
+.ticket-chip,
+.ticket-detail {
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.66);
+  color: #9a5b00;
+  font-size: 22rpx;
+}
+.ticket-banner__actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 18rpx;
+}
+.mini-action {
+  flex: 1;
+  height: 64rpx;
+  border-radius: 18rpx;
+  text-align: center;
+  line-height: 64rpx;
+  font-size: 22rpx;
+  background: rgba(255, 255, 255, 0.62);
+  color: #8f4f00;
+}
+.mini-action--primary {
+  background: linear-gradient(135deg, #ffb703 0%, #ff9800 100%);
+  color: #4c2d00;
+  font-weight: 700;
+}
+.chat-list {
+  padding: 8rpx 0 132rpx;
+}
+.message-row {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 24rpx;
+  padding: 0 24rpx;
+}
+.message-row.me {
+  flex-direction: row-reverse;
+}
+.bubble-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  background: #e5e7eb;
+}
+.message-row.other .bubble-avatar {
+  margin-right: 14rpx;
+}
+.message-row.me .bubble-avatar {
+  margin-left: 14rpx;
+}
+.bubble-wrap {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  margin-right: 30px;
+  max-width: 72%;
 }
-.panel-icon {
-  width: 60px;
-  height: 60px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 12px;
-  margin-bottom: 8px;
+.message-row.me .bubble-wrap {
+  align-items: flex-end;
 }
-.panel-text {
-  font-size: 12px;
-  color: #666;
+.bubble-name {
+  margin: 0 0 8rpx 10rpx;
+  font-size: 20rpx;
+  color: #9aa4b2;
+}
+.bubble {
+  padding: 18rpx 22rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.05);
+}
+.message-row.me .bubble {
+  background: linear-gradient(135deg, #2f8cff 0%, #2d74f6 100%);
+}
+.bubble-order {
+  background: linear-gradient(135deg, #fff6e4 0%, #ffecc7 100%) !important;
+}
+.bubble-text,
+.bubble-order__text {
+  font-size: 27rpx;
+  color: #1f2937;
+  line-height: 1.55;
+}
+.message-row.me .bubble-text,
+.message-row.me .bubble-order__text {
+  color: #ffffff;
+}
+.bubble-order__title {
+  display: block;
+  margin-bottom: 10rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #8f4f00;
 }
 .bubble-image {
-  max-width: 100%;
-  border-radius: 4px;
+  display: block;
+  width: 280rpx;
+  border-radius: 20rpx;
+}
+.bubble-time {
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  color: #a3aab6;
+}
+.bubble-time--me {
+  text-align: right;
+}
+.toolbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 16rpx 20rpx 24rpx;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -8rpx 28rpx rgba(15, 23, 42, 0.06);
+}
+.voice-btn,
+.plus-btn {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  color: #1f2937;
+  flex-shrink: 0;
+}
+.voice-icon {
+  font-size: 22rpx;
+}
+.input {
+  flex: 1;
+  height: 72rpx;
+  padding: 0 22rpx;
+  border-radius: 22rpx;
+  background: #f8fafc;
+  font-size: 26rpx;
+}
+.send-btn {
+  min-width: 108rpx;
+  height: 72rpx;
+  padding: 0 24rpx;
+  border-radius: 22rpx;
+  text-align: center;
+  line-height: 72rpx;
+  background: linear-gradient(135deg, #2f8cff 0%, #2d74f6 100%);
+  color: #ffffff;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.send-btn.disabled {
+  opacity: 0.45;
+}
+.panel {
+  position: fixed;
+  left: 20rpx;
+  right: 20rpx;
+  bottom: 118rpx;
+  padding: 26rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 18rpx 46rpx rgba(15, 23, 42, 0.12);
+}
+.panel-item {
+  width: 120rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.panel-icon {
+  width: 74rpx;
+  height: 74rpx;
+}
+.panel-text {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #475569;
 }
 </style>
-
-
-
-
-
-
-

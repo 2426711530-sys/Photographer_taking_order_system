@@ -2,15 +2,20 @@ package com.yhd.order_taking_system.controller.client;
 
 import com.yhd.order_taking_system.common.PageResult;
 import com.yhd.order_taking_system.common.Result;
+import com.yhd.order_taking_system.pojo.dto.PostCommentCreateDto;
 import com.yhd.order_taking_system.pojo.dto.UpLoadPostDto;
+import com.yhd.order_taking_system.pojo.vo.PostCommentVo;
 import com.yhd.order_taking_system.pojo.vo.PostItemVo;
 import com.yhd.order_taking_system.pojo.vo.PostDetailVo;
 import com.yhd.order_taking_system.service.PostService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/client/post")
@@ -37,8 +42,9 @@ public class PostController {
     @Operation(summary = "获取帖子列表", description = "获取帖子列表，包含用户头像、封面图等信息，支持分页")
     public Result<PageResult<PostItemVo>> getPostList(
             @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
-        return postService.getPostList(pageNum, pageSize);
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam(required = false) String operationLocationId) {
+        return postService.getPostList(pageNum, pageSize, parseOperationLocationId(operationLocationId));
     }
 
     @GetMapping("/publisher/{userId}/posts")
@@ -58,5 +64,40 @@ public class PostController {
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(defaultValue = "10") Double x) {
         return postService.getLocalUserPostList(pageNum, pageSize, x);
+    }
+
+    @PostMapping("/{id}/like")
+    @Operation(summary = "点赞帖子", description = "当前登录用户点赞帖子")
+    public Result<String> likePost(@PathVariable Long id) {
+        return postService.likePost(id);
+    }
+
+    @DeleteMapping("/{id}/like")
+    @Operation(summary = "取消点赞帖子", description = "当前登录用户取消点赞帖子")
+    public Result<String> unlikePost(@PathVariable Long id) {
+        return postService.unlikePost(id);
+    }
+
+    @GetMapping("/{id}/comments")
+    @Operation(summary = "获取帖子评论", description = "获取帖子一级评论列表")
+    public Result<List<PostCommentVo>> getPostComments(@PathVariable Long id) {
+        return postService.getPostComments(id);
+    }
+
+    @PostMapping("/{id}/comments")
+    @Operation(summary = "发表评论", description = "当前登录用户发表评论")
+    public Result<PostCommentVo> createPostComment(@PathVariable Long id, @RequestBody @Valid PostCommentCreateDto dto) {
+        return postService.createPostComment(id, dto);
+    }
+
+    private Long parseOperationLocationId(String operationLocationId) {
+        if (operationLocationId == null) {
+            return null;
+        }
+        String trimmed = operationLocationId.trim();
+        if (trimmed.isEmpty() || "null".equalsIgnoreCase(trimmed) || "undefined".equalsIgnoreCase(trimmed)) {
+            return null;
+        }
+        return Long.valueOf(trimmed);
     }
 }

@@ -11,6 +11,9 @@
             description,
             tags,
             location,
+            <if test="operationLocationId != null">
+                operation_location_id,
+            </if>
             <if test="packageId != null">
                 package_id,
             </if>
@@ -28,6 +31,9 @@
             #{description},
             #{tags},
             #{location},
+            <if test="operationLocationId != null">
+                #{operationLocationId},
+            </if>
             <if test="packageId != null">
                 #{packageId},
             </if>

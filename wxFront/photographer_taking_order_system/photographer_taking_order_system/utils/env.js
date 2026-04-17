@@ -2,7 +2,7 @@
 export const ENV_CONFIG = {
   // 本地开发环境
   development: {
-    baseUrl: 'http://localhost:8080',
+    baseUrl: 'http://192.168.1.102:8080',
     skipBrowserWarning: true
   },
   

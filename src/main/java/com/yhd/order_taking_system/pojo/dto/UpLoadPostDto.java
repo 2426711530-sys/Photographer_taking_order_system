@@ -11,6 +11,7 @@ public class UpLoadPostDto {
     private String description;
     private String tags;
     private String location;
+    private Long operationLocationId;
     private UploadImageFileVo coverImage;
     private List<UploadImageFileVo> imageList;
     private Long packageId;

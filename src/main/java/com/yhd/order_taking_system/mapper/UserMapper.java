@@ -5,6 +5,7 @@ import com.yhd.order_taking_system.pojo.entity.User;
 import com.yhd.order_taking_system.pojo.vo.UserVo;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.annotations.Mapper;
@@ -75,4 +76,6 @@ public interface UserMapper {
     String getWxAvatar(Long userId);
     @Select("select wx_nickname from user where id = #{targetUserId};")
     String getNickNameById(Long targetUserId);
+    @Update("update user set wx_nickname = #{wxNickname}, wx_avatar = #{wxAvatar}, update_time = now() where id = #{id}")
+    void updateWxProfile(@Param("id") Long id, @Param("wxNickname") String wxNickname, @Param("wxAvatar") String wxAvatar);
 }

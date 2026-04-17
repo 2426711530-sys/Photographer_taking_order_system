@@ -2,12 +2,26 @@ package com.yhd.order_taking_system.pojo.vo;
 
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 public class BookSuccessMessageVo {
-    private String packageTitle;    // 套餐标题
-    private String bookingTime;     // 预约时间点
-    private String photographerName; // 摄影师姓名
-    private Integer numberOfPeople; // 人数
-    private String remarks;         // 备注信息
+    private Long orderId;
+    private String orderNo;
+    private String packageTitle;
+    private String bookingTime;
+    private String serviceDate;
+    private String serviceTime;
+    private Long photographerId;
+    private Long photographerUserId;
+    private String photographerName;
+    private Integer numberOfPeople;
+    private String remarks;
     private String photographerPhone;
+    private Integer status;
+    private BigDecimal price;
+    private BigDecimal originalPrice;
+    private String serviceLocation;
+    private String contactName;
+    private String contactPhone;
 }
