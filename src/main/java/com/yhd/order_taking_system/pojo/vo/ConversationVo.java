@@ -17,6 +17,7 @@ public class ConversationVo {
     private String orderTitle;
     private Integer orderStatus;
     private String bookingTime;
+    private Integer orderCount;
     private Integer unreadCount;
     private String lastMessageType;
 }

@@ -12,7 +12,7 @@
     </swiper>
 
     <view class="author-info" @click="goToPublisherPosts">
-      <image class="author-avatar" :src="postDetail.userWxAvatar" mode="aspectFill"></image>
+      <image class="author-avatar" :src="postDetail.userWxAvatar || '/static/logo.png'" mode="aspectFill"></image>
       <text class="author-nickname">{{ postDetail.userWxNickname || '匿名用户' }}</text>
     </view>
 
@@ -42,12 +42,12 @@
 
     <view class="package-link-area" v-if="postDetail.packageId" @click="goToPackageDetail">
       <text class="package-link-text">查看关联套餐</text>
-      <text class="package-link-arrow">›</text>
+      <text class="package-link-arrow">></text>
     </view>
 
     <view class="chat-link-area" @click="startOnlineChat">
       <text class="chat-link-text">在线沟通</text>
-      <text class="chat-link-arrow">›</text>
+      <text class="chat-link-arrow">></text>
     </view>
 
     <view class="card comment-editor">
@@ -73,7 +73,7 @@
       <view v-if="comments.length">
         <view class="comment-item" v-for="comment in comments" :key="comment.id">
           <view class="comment-header">
-            <image class="comment-avatar" :src="comment.userAvatar" mode="aspectFill"></image>
+            <image class="comment-avatar" :src="comment.userAvatar || '/static/logo.png'" mode="aspectFill"></image>
             <view class="comment-user-info">
               <text class="comment-username">{{ comment.userNickname || '匿名用户' }}</text>
               <text class="comment-time">{{ formatTime(comment.createTime) }}</text>
@@ -250,21 +250,22 @@ export default {
         const res = await request({
           url: '/client/conversation/create',
           method: 'POST',
-          header: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          data: { targetUserId }
+          data: {
+            targetUserId
+          }
         })
-        const convId = res?.data?.data
-        if (!convId) {
-          throw new Error('创建会话失败')
+        if (res?.data?.code !== 200 || !res?.data?.data) {
+          throw new Error(res?.data?.message || '创建会话失败')
         }
+        const convId = res.data.data
         const name = this.postDetail.userWxNickname || '会话对象'
         const avatar = this.postDetail.userWxAvatar || '/static/logo.png'
         uni.navigateTo({
-          url: `/pages/conversation/chat?convId=${encodeURIComponent(convId)}&targetUserId=${targetUserId}&targetName=${encodeURIComponent(name)}&targetAvatar=${encodeURIComponent(avatar)}`
+          url: `/pages/conversation/chat?convId=${encodeURIComponent(convId)}&targetUserId=${encodeURIComponent(targetUserId)}&targetName=${encodeURIComponent(name)}&targetAvatar=${encodeURIComponent(avatar)}`
         })
       } catch (error) {
         console.error('创建会话失败:', error)
-        uni.showToast({ title: '创建会话失败', icon: 'none' })
+        uni.showToast({ title: error.message || '创建会话失败', icon: 'none' })
       }
     },
 

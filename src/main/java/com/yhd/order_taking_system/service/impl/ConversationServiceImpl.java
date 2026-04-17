@@ -273,7 +273,9 @@ public class ConversationServiceImpl implements ConversationService {
             }
         }
 
-        OrderCardVo orderCard = resolveOrderCard(conversation, preferredOrderNo);
+        List<OrderCardVo> orderCards = resolveOrderCards(conversation, preferredOrderNo);
+        vo.setOrderCount(orderCards == null ? 0 : orderCards.size());
+        OrderCardVo orderCard = orderCards == null || orderCards.isEmpty() ? null : orderCards.get(0);
         if (orderCard != null) {
             vo.setOrderId(orderCard.getOrderId());
             vo.setOrderNo(orderCard.getOrderNo());
@@ -381,6 +383,7 @@ public class ConversationServiceImpl implements ConversationService {
                 vo.setOrderTitle(asString(map.get("orderTitle"), null));
                 vo.setOrderStatus(asInteger(map.get("orderStatus")));
                 vo.setBookingTime(asString(map.get("bookingTime"), null));
+                vo.setOrderCount(asInteger(map.get("orderCount")));
                 vo.setUnreadCount(asInteger(map.get("unreadCount")));
                 result.add(vo);
             } catch (Exception ignored) {
@@ -408,6 +411,7 @@ public class ConversationServiceImpl implements ConversationService {
         cache.put("orderTitle", summary.getOrderTitle());
         cache.put("orderStatus", summary.getOrderStatus());
         cache.put("bookingTime", summary.getBookingTime());
+        cache.put("orderCount", summary.getOrderCount());
         cache.put("unreadCount", summary.getUnreadCount());
 
         try {

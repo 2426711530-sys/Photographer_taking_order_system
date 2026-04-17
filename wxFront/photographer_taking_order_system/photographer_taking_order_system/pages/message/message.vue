@@ -6,7 +6,9 @@
     </view>
 
     <view v-if="loading" class="state-card">正在加载会话...</view>
-    <view v-else-if="conversations.length === 0" class="state-card">还没有会话，预约成功后就可以直接联系摄影师</view>
+    <view v-else-if="conversations.length === 0" class="state-card">
+      还没有会话，预约成功后就可以直接联系摄影师
+    </view>
 
     <view v-else class="list">
       <view
@@ -26,7 +28,9 @@
           <view v-else class="avatar avatar--fallback">
             <text class="avatar__text">{{ getInitial(item.user) }}</text>
           </view>
-          <view v-if="item.unreadCount" class="badge">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</view>
+          <view v-if="item.unreadCount" class="badge">
+            {{ item.unreadCount > 99 ? '99+' : item.unreadCount }}
+          </view>
         </view>
 
         <view class="content">
@@ -35,16 +39,27 @@
             <text class="time">{{ item.time }}</text>
           </view>
 
-          <view class="order-chip" v-if="item.orderTitle || item.bookingTime">
-            <text class="order-chip__title">{{ item.orderTitle || '预约单' }}</text>
-            <text class="order-chip__meta">{{ item.bookingTime || statusText(item.orderStatus) }}</text>
+          <view class="order-chip" v-if="item.orderTitle || item.bookingTime || item.orderCount">
+            <view class="order-chip__main">
+              <text class="order-chip__title">{{ item.orderTitle || '预约单' }}</text>
+              <text class="order-chip__meta">
+                {{ item.bookingTime || statusText(item.orderStatus) || '待确认时间' }}
+              </text>
+            </view>
+            <view class="order-chip__side">
+              <text class="order-chip__count" v-if="item.orderCount > 1">共{{ item.orderCount }}张</text>
+              <text
+                class="order-chip__status"
+                v-if="item.orderStatus !== null && item.orderStatus !== undefined"
+              >
+                {{ statusText(item.orderStatus) }}
+              </text>
+            </view>
           </view>
 
           <view class="row bottom">
             <text class="preview">{{ item.content || '暂无消息' }}</text>
-            <text v-if="item.orderStatus !== null && item.orderStatus !== undefined" class="status">
-              {{ statusText(item.orderStatus) }}
-            </text>
+            <text class="hint" v-if="item.orderCount > 1">可切换预约单</text>
           </view>
         </view>
       </view>
@@ -55,7 +70,7 @@
 </template>
 
 <script>
-import wsManager from '../../utils/ws.js'
+import wsManager from '@/utils/ws.js'
 import { request } from '@/utils/request.js'
 import RedTabBar from '@/components/RedTabBar.vue'
 
@@ -119,6 +134,7 @@ export default {
           orderTitle: item.orderTitle,
           orderStatus: item.orderStatus,
           bookingTime: item.bookingTime,
+          orderCount: Math.max(Number(item.orderCount || 0), item.orderNo ? 1 : 0),
           unreadCount: item.unreadCount || 0
         }))
       } catch (e) {
@@ -146,7 +162,7 @@ export default {
         return
       }
       uni.navigateTo({
-        url: `/pages/conversation/chat?convId=${encodeURIComponent(conversationId)}&targetUserId=${encodeURIComponent(item.partnerUserId || '')}&targetName=${encodeURIComponent(item.user || '')}&targetAvatar=${encodeURIComponent(item.avatar || '')}&orderNo=${encodeURIComponent(item.orderNo || '')}&orderTitle=${encodeURIComponent(item.orderTitle || '')}&bookingTime=${encodeURIComponent(item.bookingTime || '')}&orderStatus=${encodeURIComponent(item.orderStatus ?? '')}`
+        url: `/pages/conversation/chat?convId=${encodeURIComponent(conversationId)}&targetUserId=${encodeURIComponent(item.partnerUserId || '')}&targetName=${encodeURIComponent(item.user || '')}&targetAvatar=${encodeURIComponent(item.avatar || '')}&preferredOrderNo=${encodeURIComponent(item.orderNo || '')}&orderTitle=${encodeURIComponent(item.orderTitle || '')}&bookingTime=${encodeURIComponent(item.bookingTime || '')}&orderStatus=${encodeURIComponent(item.orderStatus ?? '')}&orderCount=${encodeURIComponent(item.orderCount || 0)}`
       })
     },
     formatTime(value) {
@@ -181,7 +197,7 @@ export default {
         6: '已取消',
         7: '已关闭'
       }
-      return map[status] || '订单处理中'
+      return map[status] || '处理中'
     }
   }
 }
@@ -195,7 +211,9 @@ export default {
     radial-gradient(circle at top left, rgba(255, 209, 102, 0.24), transparent 32%),
     linear-gradient(180deg, #fffaf3 0%, #f5f7fb 100%);
 }
-.hero { padding: 18rpx 8rpx 26rpx; }
+.hero {
+  padding: 18rpx 8rpx 26rpx;
+}
 .hero-title {
   display: block;
   font-size: 44rpx;
@@ -276,7 +294,9 @@ export default {
   align-items: center;
   justify-content: space-between;
 }
-.top { margin-bottom: 12rpx; }
+.top {
+  margin-bottom: 12rpx;
+}
 .name {
   max-width: 68%;
   font-size: 30rpx;
@@ -290,24 +310,44 @@ export default {
 }
 .order-chip {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 20rpx;
   margin-bottom: 14rpx;
-  padding: 14rpx 18rpx;
+  padding: 16rpx 18rpx;
   border-radius: 20rpx;
   background: linear-gradient(135deg, #fff0da 0%, #ffe7cc 100%);
 }
-.order-chip__title {
+.order-chip__main {
   flex: 1;
   min-width: 0;
+}
+.order-chip__title {
+  display: block;
   font-size: 24rpx;
   font-weight: 600;
   color: #8f4f00;
 }
 .order-chip__meta {
+  display: block;
+  margin-top: 8rpx;
   font-size: 22rpx;
   color: #b26a15;
+}
+.order-chip__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+.order-chip__count,
+.order-chip__status {
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 20rpx;
+  color: #8f4f00;
 }
 .bottom {
   align-items: flex-end;
@@ -319,7 +359,8 @@ export default {
   font-size: 25rpx;
   color: #5b6470;
 }
-.status {
+.hint {
+  flex-shrink: 0;
   font-size: 22rpx;
   color: #0f766e;
 }
